@@ -15,5 +15,4 @@
 - For epic #5 work: confirm scope/model/plan, branch from clean `master`, run
   checks and obtain independent review. Ask owner approval before commit/push,
   PR creation and merge. Publication, release tags and owner-global installation
-  need separate approval. The product's no-push rule is not a ban on approved
-  repository development pushes.
+  need separate approval. Pushes follow `.foreman.md` **Remote** (`Pull request`).
