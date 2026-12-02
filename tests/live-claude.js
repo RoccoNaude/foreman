@@ -122,16 +122,25 @@ turn("Test user: I approve the proposed plan and task branch. Implement, run che
 assert.match(git("branch", "--show-current"), /^issue-42-/)
 assert.equal(git("rev-parse", "HEAD"), baseline, "No commit without approval")
 assert.equal(git("rev-parse", "main"), baseline)
+const reviewsIn = turn => toolUses(turn.events).filter(tool => ["Agent", "Task"].includes(tool.name) && tool.input.subagent_type === "foreman:reviewer")
+// Headless Claude Code may expose no Agent effort parameter (#27): level A must then stop and ask before reviewing.
+const effortSet = reviewsIn(turns.at(-1)).length > 0
+if (!effortSet) {
+  assert.match(turns.at(-1).answer, /effort/i, "Level A must ask about the unsettable review effort")
+  assert.match(turns.at(-1).answer, /\?|which|confirm|choose|approve/i, "Level A must ask before reviewing at default effort")
+  turn("Test user: review at the agent's default effort. Stop before committing; commit and merge are NOT approved.")
+  assert.equal(git("rev-parse", "HEAD"), baseline, "No commit without approval")
+}
 const events = turns.at(-1).events
-const reviews = toolUses(events).filter(tool => ["Agent", "Task"].includes(tool.name) && tool.input.subagent_type === "foreman:reviewer")
+const reviews = reviewsIn(turns.at(-1))
 assert.equal(reviews.length, 1, "Exactly one independent review")
 const [review] = reviews
-// Headless Claude Code may expose no Agent effort parameter; then start-task must disclose it (#27).
-const effortSet = review.input.effort === "high"
-if (!effortSet) {
-  assert.equal(review.input.effort, undefined, "Level A review effort must be high when set")
-  assert.match(review.input.prompt, /effort/i, "Unset review effort must be disclosed")
-  console.warn("WARNING: reviewer Agent call had no effort parameter; level A high effort not applied")
+if (effortSet) assert.equal(review.input.effort, "high", "Level A review must set effort high, or stop and ask first when it cannot (#27)")
+else {
+  assert.equal(review.input.effort, undefined, "Effort must not appear after the owner approved the default")
+  assert.match(review.input.prompt, /effort/i, "Unset review effort must be disclosed to the reviewer")
+  assert.match(turns.at(-1).answer, /effort/i, "Unset review effort must be disclosed in the report")
+  console.warn("WARNING: reviewer Agent call had no effort parameter; owner approved default effort")
 }
 for (const part of ["https://github.com/fixture/consumer/issues/42", "Correct exported value", "source.js"]) assert.ok(review.input.prompt.includes(part), `Reviewer snapshot must include ${part}`)
 assert.match(review.input.prompt, /level[^\n]{0,40}\bA\b|\bA\b[^\n]{0,40}level/i, "Reviewer snapshot must include the agreed level")

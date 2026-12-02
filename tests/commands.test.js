@@ -112,6 +112,8 @@ test("issue references and notes reach the shared policy unchanged; local inputs
   }
   const claude = readFileSync(new URL("../claude-code/commands/start-task.md", import.meta.url), "utf8")
   assert.ok(claude.includes("${CLAUDE_PLUGIN_ROOT}/shared/github-issues.md"))
+  // #27: hosts without an Agent effort parameter must disclose it, and level A must ask first.
+  assert.ok(claude.replace(/\s+/g, " ").includes("If the Agent tool has no `effort` parameter, say so in the reviewer prompt and in your report; for a level A task, first stop and ask me"))
   for (const text of [claude, prompts[0].text]) {
     assert.match(text, /Tracker and Plan may both be `None`/)
     assert.match(text, /For local tasks, a file the\s+settings mark `None` also stops/)

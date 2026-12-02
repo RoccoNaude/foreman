@@ -113,6 +113,10 @@ default is unknown. Either way `/foreman:start-task` sets `medium`, or
 `high` for level A, on every call. The reviewer ran `ponytail-review`
 through the Skill tool.
 
+Headless `claude -p` (2.1.283, tested 15 November 2026) exposes no Agent
+`effort` parameter. `/foreman:start-task` then discloses the unset effort
+and, for level A, asks the owner before reviewing at the default effort.
+
 ## Known behaviour (OpenCode V2)
 
 Tested 4 November 2026 on **2.2.5**, including an installed tarball in isolated

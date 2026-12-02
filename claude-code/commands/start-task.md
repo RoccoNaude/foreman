@@ -78,6 +78,10 @@ branch deletion) with AskUserQuestion; if it is unavailable, in text.
     GitHub rules. Always set the
    Agent call's `effort`: `medium`, or `high` for a level A task (the
    session's effort does not reach the agent; see the model table). If
+   the Agent tool has no `effort` parameter, say so in the reviewer
+   prompt and in your report; for a level A task, first stop and ask me
+   whether to review at the agent's default effort or switch to a host
+   that exposes `effort`. If
    the review has Must fix findings: fix them on the branch, verify
    again, and run the reviewer once more; if that second review still
    has one, stop and hand it to me. Findings that can wait: add them to
