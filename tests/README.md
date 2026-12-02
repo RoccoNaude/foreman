@@ -78,7 +78,7 @@ the separate real-read check does.
 
 | Check | Method |
 |---|---|
-| ACP ordinary-prompt workaround: instruction expansion, task notes/issue references, empty input and streamed output before end_turn | Automated `acp.test.js`, real OpenCode 2.2.5 ACP with local mock provider; no tokens or Zed UI |
+| ACP ordinary-prompt workaround: instruction expansion, task notes/issue references, empty input and streamed output before end_turn | Automated `acp.test.js`, real OpenCode ACP (2.2.5 or newer) with local mock provider; no tokens or Zed UI |
 | Actual npm tarball, byte-identical shared assets, global commands/reviewer in two projects, local configuration, no copied definitions | Automated `package.test.js` |
 | Installed source identity, checkout discovery separately, repeated unload/reload without duplicates | Automated `package.test.js` |
 | Strong reviewer under cheaper parent, missing-model failure before dispatch, real permission evaluator | Automated installed-server `runtime-probe.js` |
@@ -137,7 +137,9 @@ interactive permission dialogs. Hard reviewer denials are tested separately.
   The older
   `live-commands.js` second-review case remains a resumed checkpoint only.
 
-Baseline: OpenCode **2.2.5**. Newer versions are not verified. See the task's
+Baseline: OpenCode V2 **2.2.5 or newer**. `npm test` last passed on 2.4.3
+(2 December 2026, all 15 tests); the live scripts last ran on 2.2.5, and their
+rerun on 2.4.3 is tracked in #30. See the task's
 recorded run results for executed checks; the coverage table describes what
 the scripts assert, not a claim that every run passes.
 

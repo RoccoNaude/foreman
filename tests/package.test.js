@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from
 import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import test from "node:test"
+import { assertSupportedOpenCode } from "./opencode-version.js"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
 mkdirSync(join(root, ".tmp"), { recursive: true })
@@ -53,7 +54,7 @@ test("artifact contains unchanged shared sources and only intended runtime files
 })
 
 test("installed artifact loads globally and locally; agent transforms create and dispose", async (t) => {
-  assert.equal(run("opencode", ["--version"]).trim(), "opencode v2.2.5")
+  assertSupportedOpenCode(run("opencode", ["--version"]).trim().replace(/^opencode v/, ""))
   const fixture = join(sandbox, "fixture")
   mkdirSync(fixture)
   writeFileSync(join(fixture, "package.json"), JSON.stringify({
@@ -106,49 +107,6 @@ export default {
       settings: { apiKey: "test-only", baseURL: "http://127.0.0.1:1/v1" },
     } },
   }
-  function agents(cwd) {
-    return JSON.parse(run("opencode", ["api", "--standalone", "get", "/api/agent"], cwd)).data
-  }
-  function check(cwd, expected) {
-    const available = agents(cwd)
-    const reviewer = available.filter(agent => agent.id === "foreman-reviewer")
-    // The checkout is discovered in local mode even without explicit config.
-    if (expected || !env.OPENCODE_CONFIG_PROJECT_DISABLE) {
-      assert.equal(reviewer.length, 1)
-      assert.equal(reviewer[0].mode, "subagent")
-      assert.deepEqual(reviewer[0].model, { providerID: "openai", id: "gpt-6.1-sol", variant: "high" })
-      const shared = join(env.OPENCODE_CONFIG_PROJECT_DISABLE ? installed : root, "shared")
-      assert.equal(reviewer[0].system, readFileSync(join(root, ".opencode/plugins/reviewer.md"), "utf8")
-        .replaceAll("$SHARED", shared))
-      assert.equal(readFileSync(join(shared, "github-issues.md"), "utf8"), readFileSync(join(root, "shared/github-issues.md"), "utf8"))
-    } else assert.equal(reviewer.length, 0)
-    const matches = available.filter(agent => agent.id === "foreman-test-reviewer")
-    assert.equal(matches.length, expected ? 1 : 0)
-    if (expected) {
-      assert.equal(matches[0].mode, "subagent")
-      assert.equal(matches[0].system, readFileSync(join(root, "shared/model-levels.md"), "utf8"))
-    }
-  }
-  // Suppress ancestor checkout discovery while testing the global artifact alone.
-  env.OPENCODE_CONFIG_PROJECT_DISABLE = "true"
-  writeFileSync(globalConfig, JSON.stringify(config))
-  check(project, true)
-  check(otherProject, true)
-  writeFileSync(globalConfig, "{}")
-  check(project, false)
-  delete env.OPENCODE_CONFIG_PROJECT_DISABLE
-  // Checkout discovery takes precedence over a configured package with the same ID.
-  writeFileSync(localConfig, JSON.stringify(config))
-  check(project, true)
-  check(otherProject, false)
-  writeFileSync(localConfig, "{}")
-  check(project, false)
-  assert.equal(readFileSync(globalConfig, "utf8"), "{}")
-  assert.equal(readFileSync(localConfig, "utf8"), "{}")
-  assert.deepEqual(readdirSync(project), ["opencode.json"])
-  assert.deepEqual(readdirSync(join(env.XDG_CONFIG_HOME, "opencode")), ["opencode.json"])
-
-  // Exercise automatic cleanup on config reload, not just explicit disposal.
   async function startServer(serverEnv, cwd = project) {
     const server = spawn("opencode", ["serve", "--hostname", "127.0.0.1", "--port", "0"], {
       cwd, env: serverEnv, stdio: ["ignore", "pipe", "pipe"],
@@ -175,7 +133,7 @@ export default {
       })
     })
   }
-  let connection = await startServer(env)
+  let connection
   async function request(path) {
     const response = await fetch(`${connection.url}${path}`, {
       headers: { Authorization: `Basic ${Buffer.from(`opencode:${connection.password}`).toString("base64")}` },
@@ -184,6 +142,61 @@ export default {
     assert.equal(response.status, 200)
     return (await response.json()).data
   }
+  // From 2.4.3 the first request can answer before plugins load; the plugin list stays empty until all have.
+  async function pluginsLoaded() {
+    const deadline = Date.now() + 15_000
+    for (let plugins; !(plugins = await request("/api/plugin")).length;) {
+      if (Date.now() > deadline) assert.fail("OpenCode plugins did not load")
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
+  }
+  async function agents(cwd) {
+    connection = await startServer({ ...env }, cwd)
+    await pluginsLoaded()
+    const available = await request("/api/agent")
+    connection.server.kill()
+    return available
+  }
+  async function check(cwd, expected) {
+    const available = await agents(cwd)
+    const reviewer = available.filter(agent => agent.id === "foreman-reviewer")
+    // The checkout is discovered in local mode even without explicit config.
+    if (expected || !env.OPENCODE_CONFIG_PROJECT_DISABLE) {
+      assert.equal(reviewer.length, 1)
+      assert.equal(reviewer[0].mode, "subagent")
+      assert.deepEqual(reviewer[0].model, { providerID: "openai", id: "gpt-6.1-sol", variant: "high" })
+      const shared = join(env.OPENCODE_CONFIG_PROJECT_DISABLE ? installed : root, "shared")
+      assert.equal(reviewer[0].system, readFileSync(join(root, ".opencode/plugins/reviewer.md"), "utf8")
+        .replaceAll("$SHARED", shared))
+      assert.equal(readFileSync(join(shared, "github-issues.md"), "utf8"), readFileSync(join(root, "shared/github-issues.md"), "utf8"))
+    } else assert.equal(reviewer.length, 0)
+    const matches = available.filter(agent => agent.id === "foreman-test-reviewer")
+    assert.equal(matches.length, expected ? 1 : 0)
+    if (expected) {
+      assert.equal(matches[0].mode, "subagent")
+      assert.equal(matches[0].system, readFileSync(join(root, "shared/model-levels.md"), "utf8"))
+    }
+  }
+  // Suppress ancestor checkout discovery while testing the global artifact alone.
+  env.OPENCODE_CONFIG_PROJECT_DISABLE = "true"
+  writeFileSync(globalConfig, JSON.stringify(config))
+  await check(project, true)
+  await check(otherProject, true)
+  writeFileSync(globalConfig, "{}")
+  await check(project, false)
+  delete env.OPENCODE_CONFIG_PROJECT_DISABLE
+  // Checkout discovery takes precedence over a configured package with the same ID.
+  writeFileSync(localConfig, JSON.stringify(config))
+  await check(project, true)
+  await check(otherProject, false)
+  writeFileSync(localConfig, "{}")
+  await check(project, false)
+  assert.equal(readFileSync(globalConfig, "utf8"), "{}")
+  assert.equal(readFileSync(localConfig, "utf8"), "{}")
+  assert.deepEqual(readdirSync(project), ["opencode.json"])
+  assert.deepEqual(readdirSync(join(env.XDG_CONFIG_HOME, "opencode")), ["opencode.json"])
+
+  // Exercise automatic cleanup on config reload, not just explicit disposal.
   async function waitForLoaded(expected) {
     const deadline = Date.now() + 15_000
     do {
@@ -198,7 +211,8 @@ export default {
     } while (Date.now() < deadline)
     assert.fail(`Plugin reload did not reach loaded=${expected}`)
   }
-  await request("/api/agent")
+  connection = await startServer(env)
+  await pluginsLoaded()
   const discovered = (await request("/api/plugin")).filter(plugin => plugin.id === "foreman")
   assert.equal(discovered.length, 1)
   assert.equal(discovered[0].state.status, "active")

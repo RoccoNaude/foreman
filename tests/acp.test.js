@@ -6,6 +6,7 @@ import { join } from "node:path"
 import { createInterface } from "node:readline"
 import { fileURLToPath } from "node:url"
 import test from "node:test"
+import { assertSupportedOpenCode } from "./opencode-version.js"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
 
@@ -102,7 +103,7 @@ test("ACP plain prompts expand foreman instructions and stream output before end
   t.after(() => writeFileSync(join(sandbox, "evidence.json"), JSON.stringify({ requests, transcript, stderr }, null, 2)))
   const initialized = await rpc("initialize", { protocolVersion: 1, clientCapabilities: {},
     clientInfo: { name: "foreman-test", version: "1" } })
-  assert.equal(initialized.agentInfo.version, "2.2.5")
+  assertSupportedOpenCode(initialized.agentInfo.version)
   const cases = [
     ["ordinary prompt", "ordinary prompt"],
     ["foreman models", "Output only the Markdown table under **Models per level**"],

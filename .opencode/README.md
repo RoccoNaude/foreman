@@ -1,7 +1,8 @@
 # Foreman for OpenCode V2
 
-Commands and independent review are implemented and acceptance-tested with
-OpenCode **2.2.5**. V1 is unsupported; newer versions are unverified.
+Commands and independent review are implemented for OpenCode V2 **2.2.5 or
+newer**: live acceptance on 2.2.5, automated tests also on 2.4.3. V1 is
+unsupported.
 The package is private and not published to npm.
 
 ## Commands and prerequisites
@@ -97,7 +98,7 @@ npm test
 npm pack --pack-destination .tmp
 ```
 
-Integration tests also require `opencode` 2.2.5 on PATH. They install the actual
+Integration tests also require `opencode` V2 2.2.5 or newer on PATH. They install the actual
 tarball into isolated directories under `.tmp/`, not into your OpenCode setup.
 There are no npm dependencies or build steps; the plugin exports the V2
 `{ id, setup }` contract directly rather than importing the SDK.
@@ -217,9 +218,10 @@ These model-driven checks are separate from the deterministic `npm test` suite.
 ## Maintenance and release
 
 1. Review [acceptance coverage and step 4 evidence](../tests/README.md) in the
-   checkout. Run `npm test` on 2.2.5; rerun the documented live checks when runtime,
+   checkout. Run `npm test` on the installed OpenCode (2.2.5 or newer); rerun the documented live checks when runtime,
    prompts, permissions or reviewer selection change. Live checks consume tokens.
-   Do not claim newer versions are tested without rerunning acceptance.
+   Record the version tested; do not claim live acceptance on a version without
+   rerunning it.
 2. Update `shared/model-levels.md`, runtime pin and tests together for reviewer
    changes. Keep shared formats compatible with Claude Code. Project-specific
    instructions belong in the consuming project's `AGENTS.md`, not shared assets.

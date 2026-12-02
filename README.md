@@ -4,8 +4,8 @@
 
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757.svg)](https://claude.com/claude-code)
-![Claude Code version](https://img.shields.io/badge/Claude_Code-0.5.0-lightgrey.svg)
-![OpenCode package version](https://img.shields.io/badge/OpenCode-0.4.0-lightgrey.svg)
+![Claude Code version](https://img.shields.io/badge/Claude_Code-0.5.1-lightgrey.svg)
+![OpenCode package version](https://img.shields.io/badge/OpenCode-0.4.1-lightgrey.svg)
 
 foreman is a small, opinionated workflow for building software with AI
 coding agents. Like a foreman on site, it gives each job to a worker of
@@ -217,7 +217,7 @@ For Zed / ACP, use `foreman models` without `/`; see the
 
 ### Requirements
 
-- [Claude Code](https://claude.com/claude-code) or OpenCode V2 (tested **2.2.5**, not V1)
+- [Claude Code](https://claude.com/claude-code) or OpenCode V2 **2.2.5 or newer** (last tested on 2.4.3; not V1)
 - git
 - Recommended: the [ponytail](https://github.com/DietrichGebert/ponytail)
   skills. `ponytail-review` is the primary review path; see step 6 above for
@@ -377,8 +377,8 @@ foreman/
 - **Claude Code — available:** task commands and independent review; install
   through the plugin marketplace.
 - **OpenCode V2 — available:** task commands and independent review; install
-  from Git or a local package. [Acceptance-tested](tests/README.md) on 2.2.5;
-  newer versions are unverified. Not published to npm.
+  from Git or a local package. Supports 2.2.5 or newer: [live acceptance](tests/README.md)
+  on 2.2.5, automated tests on 2.4.3 (live rerun tracked in #30). Not published to npm.
 - **Hermes Agent:** planned, not yet researched.
 
 ## Updating foreman
