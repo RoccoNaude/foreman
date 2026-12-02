@@ -76,7 +76,9 @@ Use foreman (<version>):
    `/foreman:start-task issue <number|#number|URL>` (OpenCode:
    `/foreman/start-task`). No local task copy is required. Use a body
    `Model:` line or ask the owner for a level. Completion is reported
-   locally; comments, edits and closure require separate explicit approval.
+   locally. Once the work reaches GitHub under **Remote**, the issue is
+   closed by the PR's `Closes #N` or after the approved push; other
+   comments, edits and closure require separate explicit approval.
 3. **Git:** branches `<id>-<short-name>`, commit messages start with the
    ID, commits and merges only when the owner approves, <never pushed |
    pushed to ...>.

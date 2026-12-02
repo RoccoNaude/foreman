@@ -117,8 +117,10 @@ test("issue references and notes reach the shared policy unchanged; local inputs
     assert.match(text, /For local tasks, a file the\s+settings mark `None` also stops/)
     assert.match(text, /snapshot and\s+clarifications/)
     assert.match(text, /Issue #42: <what changed>/)
-    assert.match(text, /no automatic-closing text/)
+    assert.match(text, /no closing keywords in commit messages/)
+    assert.doesNotMatch(text, /automatic-closing/)
     assert.match(text, /Issue: report locally/)
+    assert.match(text, /whether step 8 will close it/)
   }
 })
 
@@ -137,7 +139,16 @@ test("shared issue instructions cover input, access, model and remote-write boun
     "Invalid or conflicting model lines", "decision and decision-maker",
     "actual-session model check", "no mandatory plan/tracker copy",
     "no tracker/plan entry is required", "Missing context blocks review",
-    "Do not comment on, edit or close", "separate explicit approval",
+    "separate explicit approval",
+    "Close the issue when its work reaches GitHub, per the settings' **Remote**",
+    "the PR description says `Closes #42` (not `Refs #42`)", "The approval to open the PR covers this",
+    "after the approved push of the main branch succeeds and the merge commit is on the remote main branch, close the issue as completed with a comment naming the merge commit",
+    "The push approval covers this", "`None`, missing or unrecognised: work stays local, so do not close",
+    "Close only when the change meets every acceptance criterion", "follow-up issues that exist counts as met",
+    "use `Refs #42` (or do not close) and state what remains",
+    "never close an issue in another repository", "`owner/repo#42`, never with a closing keyword", "PR targets the repository's default branch", "never in commit messages",
+    "Comments, edits and closing beyond the above still need separate explicit approval",
+    "Reviewers stay read-only and never close issues",
     "Push only as the settings' **Remote** allows", "never force-push",
     "never push to another repository", "only in `Pull request` mode",
   ]) assert.ok(policy.includes(requirement), requirement)
@@ -191,7 +202,9 @@ test("push follows the Remote setting in both workflows and the settings templat
   for (const text of [claude, prompts[0].text].map(t => t.replace(/\s+/g, " "))) for (const requirement of [
     "missing or unrecognised: `None`", "`None`: ask separately before merging", "Never push",
     "`Push main after merge`: as `None` for merge and branch deletion, then ask separately before pushing the main branch",
-    "`Pull request`: no local merge", "opening a PR against the main branch, with no automatic-closing text",
+    "`Pull request`: no local merge", "opening a PR against the main branch. For an issue, its description says `Closes #42` if the shared GitHub rules' guards are met, else `Refs #42`",
+    "After that push succeeds, close an issue that meets the shared GitHub rules' guards, with a comment naming the merge commit",
+    "Never push. Do not close an issue",
     "separate approval each time", "never force-push", "never push to another repository",
     "fast-forwarding the main branch", "never rebase or force", "tip equals the PR's head commit",
     "switch to the main branch", "ask before deleting it", "if `gh` cannot read them", "never delete those",

@@ -80,7 +80,8 @@ after it is my notes for this task.
    source "review of <id>"; with no tracker, list them for me. Never add them
    to the plan.
 7. **Record.**
-    - Issue: report locally as specified in the shared GitHub rules.
+    - Issue: report locally as specified in the shared GitHub rules,
+      saying whether step 8 will close it (by the PR or after the push).
    - Finding: move it to the **Implemented** table (date, what changed,
      the guarding test) and delete its open entry.
    - Plan task: tick its checkbox with the date, matching the plan's
@@ -89,17 +90,20 @@ after it is my notes for this task.
      status it should reflect; do not edit it.
 8. **Commit and merge.** Show the diff summary and proposed commit
     message (`F01: <what changed>`, `Plan 5.2: <what changed>` or
-    `Issue #42: <what changed>`; no automatic-closing text). Ask
+    `Issue #42: <what changed>`; no closing keywords in commit messages). Ask
    before committing. Then follow the settings' **Remote** (missing or
    unrecognised: `None`):
    - `None`: ask separately before merging into the main branch and
-     deleting the task branch. Never push.
+     deleting the task branch. Never push. Do not close an issue.
    - `Push main after merge`: as `None` for merge and branch deletion,
      then ask separately before
-     pushing the main branch to its remote.
+     pushing the main branch to its remote. After that push succeeds, close an
+     issue that meets the shared GitHub rules' guards, with a comment
+     naming the merge commit.
    - `Pull request`: no local merge. Ask separately before pushing the
-     task branch and opening a PR against the main branch, with no
-     automatic-closing text. The merge happens on GitHub; keep the local
+     task branch and opening a PR against the main branch. For an issue,
+     its description says `Closes #42` if the shared GitHub rules' guards
+     are met, else `Refs #42` and what remains. The merge happens on GitHub; keep the local
      branch (step 3 of a later task offers its cleanup).
    Push only as **Remote** allows, with separate approval each time;
    never force-push; never push to another repository.
