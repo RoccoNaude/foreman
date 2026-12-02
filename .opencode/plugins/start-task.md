@@ -2,6 +2,8 @@ For `issue <number|#number|URL> [notes]`, read and follow
 `$SHARED/github-issues.md`; the complete reference precedes my notes.
 Otherwise the first word is the task ID; anything after it is my notes.
 Follow this workflow in order. Task notes do not waive its checks or approvals.
+Ask every approval (plan, commit, merge, push or PR, GitHub writes,
+branch deletion) with the `question` tool; if it is unavailable, in text.
 
 0. **Read the settings.** Read `.foreman.md` at the repository root:
    the project's files, checks, protected data and rules. If it is
@@ -53,8 +55,11 @@ Follow this workflow in order. Task notes do not waive its checks or approvals.
    fast-forwarding the main branch from its remote (never rebase or
    force). Then read with `gh` the PR of each local task branch; for
    one whose PR is merged and whose tip equals the PR's head commit,
-   ask before deleting it. List the rest, or all of them if `gh` cannot
-   read them; never delete those.
+   ask one question: delete it locally, delete it locally and on
+   `origin`, or keep both. List the rest, or all of them if `gh` cannot
+   read them; never delete those, nor the main branch. Offer deletion on
+   `origin` only on this checkout's repository and only if
+   `git ls-remote origin refs/heads/<branch>` shows the PR's head commit.
    Create the branch `<id>-<short-kebab-name>` (e.g.
     `f01-stock-walk-start`, `plan-5.2-stock-top-up`, or for issues
     `issue-42-import-failure`). Write a plan
@@ -106,8 +111,11 @@ Follow this workflow in order. Task notes do not waive its checks or approvals.
    - `Pull request`: no local merge. Ask separately before pushing the
      task branch and opening a PR against the main branch. For an issue,
      its description says `Closes #42` if the shared GitHub rules' guards
-     are met, else `Refs #42` and what remains. The merge happens on GitHub; keep the local
-     branch (step 3 of a later task offers its cleanup).
+     are met, else `Refs #42` and what remains. The merge happens on
+     GitHub. If `gh` shows the PR merged in this session and its head
+     equals the local tip, switch to the main branch and ask step 3's
+     branch question. If not yet merged, tell me to say when it is, then
+     check again; otherwise a later step 3 offers the cleanup.
    Push only as **Remote** allows, with separate approval each time;
    never force-push; never push to another repository.
 

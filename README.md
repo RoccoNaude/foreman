@@ -4,8 +4,8 @@
 
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757.svg)](https://claude.com/claude-code)
-![Claude Code version](https://img.shields.io/badge/Claude_Code-0.5.1-lightgrey.svg)
-![OpenCode package version](https://img.shields.io/badge/OpenCode-0.4.1-lightgrey.svg)
+![Claude Code version](https://img.shields.io/badge/Claude_Code-0.6.0-lightgrey.svg)
+![OpenCode package version](https://img.shields.io/badge/OpenCode-0.5.0-lightgrey.svg)
 
 foreman is a small, opinionated workflow for building software with AI
 coding agents. Like a foreman on site, it gives each job to a worker of
@@ -174,12 +174,12 @@ flowchart TB
 |---|---|
 | 1. Model check | Reads only the task's level. Stops if the session model is below it, not placed in the table, or on trial for another task. |
 | 2. Check and plan | Confirms the task still applies, then proposes the change, the files and the guarding test. |
-| 3. Branch | `<id>-<short-name>` from a clean main branch. |
+| 3. Branch | `<id>-<short-name>` from a clean main branch. With `Pull request`, offers to delete branches whose PRs merged, locally or also on `origin`. |
 | 4. Implement | The smallest complete change, plus its test. |
 | 5. Verify | Runs the project's checks (tests, lint, types) and fixes what fails. |
 | 6. Review | **Claude Code:** independent `foreman:reviewer` on `claude-opus-5-5`.<br>**OpenCode:** independent `foreman-reviewer` on `openai/gpt-6.1-sol#high`.<br><br>**Review method:** `ponytail-review` is the primary path. OpenCode permits disclosed manual fallback only when the skill is unavailable; a skill execution failure blocks approval. Claude Code also permits fallback when the skill cannot run.<br><br>**Findings:** must-fix items are fixed and reviewed once more. If any remain, foreman hands back to you. Items that can wait become new findings. |
 | 7. Record | Moves the finding to Implemented, ticks the plan task with the date, or reports issue completion locally without changing GitHub. |
-| 8. Commit and merge | Shows the diff and message (`F01: ...`), then asks before committing and again before merging. With **Remote** set, asks separately before pushing main or opening a PR (merged on GitHub). |
+| 8. Commit and merge | Shows the diff and message (`F01: ...`), then asks before committing and again before merging. With **Remote** set, asks separately before pushing main or opening a PR (merged on GitHub); once the PR is merged, asks whether to delete the branch locally, also on `origin`, or keep it. Approvals use the tool's interactive question (AskUserQuestion, OpenCode `question`) where available, else text. |
 
 ## Model levels
 

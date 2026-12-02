@@ -207,9 +207,19 @@ test("push follows the Remote setting in both workflows and the settings templat
     "Never push. Do not close an issue",
     "separate approval each time", "never force-push", "never push to another repository",
     "fast-forwarding the main branch", "never rebase or force", "tip equals the PR's head commit",
-    "switch to the main branch", "ask before deleting it", "if `gh` cannot read them", "never delete those",
+    "switch to the main branch", "if `gh` cannot read them", "never delete those, nor the main branch",
+    "ask one question: delete it locally, delete it locally and on `origin`, or keep both",
+    "Offer deletion on `origin` only on this checkout's repository and only if `git ls-remote origin refs/heads/<branch>` shows the PR's head commit",
+    "If not yet merged, tell me to say when it is, then check again",
+    "If `gh` shows the PR merged in this session and its head equals the local tip, switch to the main branch and ask step 3's branch question",
+    "Ask every approval (plan, commit, merge, push or PR, GitHub writes, branch deletion) with",
   ]) assert.ok(text.includes(requirement), requirement)
+  assert.match(claude, /with AskUserQuestion; if it is unavailable, in text/)
+  assert.match(prompts[0].text, /with the `question` tool; if it is unavailable, in text/)
+  assert.ok(readFileSync(new URL("../shared/github-issues.md", import.meta.url), "utf8").replace(/\s+/g, " ")
+    .includes("asked with the tool's interactive question where it exists, else in text"))
   const settings = readFileSync(new URL("../shared/templates/settings.md", import.meta.url), "utf8").replace(/\s+/g, " ")
-  for (const requirement of ["**Remote:** `None`", "`Push main after merge`", "`Pull request`", "Missing or unrecognised: `None`"])
+  for (const requirement of ["**Remote:** `None`", "`Push main after merge`", "`Pull request`", "Missing or unrecognised: `None`",
+    "delete the merged branch locally, also on `origin`, or keep it"])
     assert.ok(settings.includes(requirement), requirement)
 })

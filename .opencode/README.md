@@ -10,6 +10,8 @@ The package is private and not published to npm.
 - `/foreman/start-task <id> [notes]`: model check, plan approval, branch,
   implementation/checks, independent review, recording, separate commit and merge
   approvals. One fix/review retry; a second blocking review hands back to you.
+  Approvals use OpenCode's `question` tool (checked on 2.4.3: allowed for Build
+  and Plan; unverified on 2.2.5), falling back to text when it is unavailable.
 - `/foreman/models`: displays only the packaged models-per-level table unchanged.
 - `foreman-reviewer`: independent subagent pinned to `openai/gpt-6.1-sol#high`.
 
