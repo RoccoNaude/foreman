@@ -130,7 +130,7 @@ approval boundaries and two real blocking reviews followed by handback. See
 
 The reviewer denies edits and delegation; shell checks require permission.
 Permissions are not an OS sandbox, and shell commands can write. Plan, commit,
-merge and no-push rules are behavioral contracts, not hard enforcement.
+merge and push rules are behavioral contracts, not hard enforcement.
 
 ## Cautions
 

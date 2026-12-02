@@ -137,7 +137,9 @@ test("shared issue instructions cover input, access, model and remote-write boun
     "Invalid or conflicting model lines", "decision and decision-maker",
     "actual-session model check", "no mandatory plan/tracker copy",
     "no tracker/plan entry is required", "Missing context blocks review",
-    "Do not comment on, edit or close", "separate explicit approval", "Never push",
+    "Do not comment on, edit or close", "separate explicit approval",
+    "Push only as the settings' **Remote** allows", "never force-push",
+    "never push to another repository", "only in `Pull request` mode",
   ]) assert.ok(policy.includes(requirement), requirement)
   for (const path of ["../claude-code/agents/reviewer.md", "../.opencode/plugins/reviewer.md"]) {
     const reviewer = readFileSync(new URL(path, import.meta.url), "utf8")
@@ -180,4 +182,21 @@ test("workflow retains stop conditions, approval gates and second-review handbac
     "next free ID", "Never add them to the plan", "Implemented", "tick its checkbox",
     "Notes file", "do not edit it", "Ask\n   before committing", "ask separately before merging", "Never push",
   ]) assert.ok(text.includes(requirement), requirement)
+})
+
+test("push follows the Remote setting in both workflows and the settings template", async () => {
+  const { definitions, prompts } = await commands()
+  await definitions[0].execute({ sessionID: "s", prompt: { text: "F01" }, delivery: "steer" })
+  const claude = readFileSync(new URL("../claude-code/commands/start-task.md", import.meta.url), "utf8")
+  for (const text of [claude, prompts[0].text].map(t => t.replace(/\s+/g, " "))) for (const requirement of [
+    "missing or unrecognised: `None`", "`None`: ask separately before merging", "Never push",
+    "`Push main after merge`: as `None` for merge and branch deletion, then ask separately before pushing the main branch",
+    "`Pull request`: no local merge", "opening a PR against the main branch, with no automatic-closing text",
+    "separate approval each time", "never force-push", "never push to another repository",
+    "fast-forwarding the main branch", "never rebase or force", "tip equals the PR's head commit",
+    "switch to the main branch", "ask before deleting it", "if `gh` cannot read them", "never delete those",
+  ]) assert.ok(text.includes(requirement), requirement)
+  const settings = readFileSync(new URL("../shared/templates/settings.md", import.meta.url), "utf8").replace(/\s+/g, " ")
+  for (const requirement of ["**Remote:** `None`", "`Push main after merge`", "`Pull request`", "Missing or unrecognised: `None`"])
+    assert.ok(settings.includes(requirement), requirement)
 })

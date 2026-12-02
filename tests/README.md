@@ -102,7 +102,7 @@ snapshots proving the implementer fixed and retested between the reviews.
 
 Permission denials are runtime checks, not an OS sandbox. In particular, shell
 permission asks are distinct from conversational workflow approvals. Prompt
-instructions (approval gates, never push, review retry limits) are behavioral
+instructions (approval gates, push rules, review retry limits) are behavioral
 contracts, not hard security enforcement. Model-generated behavior can vary;
 failed live assertions must be investigated, not silently retried to green.
 The full-workflow fixture automatically allows runtime permission asks (like

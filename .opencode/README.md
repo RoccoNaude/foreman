@@ -236,7 +236,7 @@ These model-driven checks are separate from the deterministic `npm test` suite.
    publication is intended, and use `npm publish --dry-run` before an approved
    `npm publish`. Do not advertise an npm installation until publication succeeds.
 
-Known limits: conversational approval/no-push/retry rules are model instructions,
+Known limits: conversational approval/push/retry rules are model instructions,
 not hard security enforcement. Tests cover observed behavior, not a guarantee
 for every model response. Shell permissions are separate from workflow approvals;
 the reviewer is not sandboxed. Checkout discovery can mask an installed package.

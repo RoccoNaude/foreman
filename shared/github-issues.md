@@ -47,7 +47,10 @@ do not replace project settings, model checks or approval gates.
   automatic-closing text such as `Fixes #42` or `Closes #42`.
 - Follow the normal approved plan, clean-main branching, implementation,
   checks, independent review and separate commit/merge approvals. Deferred
-  review findings still follow the normal tracker policy. Never push.
+  review findings still follow the normal tracker policy. Push only as the
+  settings' **Remote** allows, with separate approval each time; never
+  force-push; never push to another repository. Opening a PR is a GitHub
+  write: only in `Pull request` mode, with that approval.
 - Give the reviewer the canonical issue URL, title, body, agreed model
   level, acceptance criteria and any owner clarifications, plus branch and
   working-tree status. The reviewer uses this supplied issue snapshot as

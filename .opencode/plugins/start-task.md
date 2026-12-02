@@ -48,6 +48,13 @@ Follow this workflow in order. Task notes do not waive its checks or approvals.
    the settings' **Impact to state** applies, state it. Ask me to
    approve before writing code.
 3. **Branch.** `git status` must be clean on the settings' main branch.
+   With **Remote** `Pull request`, if the tree is clean but on another
+   branch, switch to the main branch; then ask before fetching and
+   fast-forwarding the main branch from its remote (never rebase or
+   force). Then read with `gh` the PR of each local task branch; for
+   one whose PR is merged and whose tip equals the PR's head commit,
+   ask before deleting it. List the rest, or all of them if `gh` cannot
+   read them; never delete those.
    Create the branch `<id>-<short-kebab-name>` (e.g.
     `f01-stock-walk-start`, `plan-5.2-stock-top-up`, or for issues
     `issue-42-import-failure`). Write a plan
@@ -86,8 +93,19 @@ Follow this workflow in order. Task notes do not waive its checks or approvals.
 8. **Commit and merge.** Show the diff summary and proposed commit
     message (`F01: <what changed>`, `Plan 5.2: <what changed>` or
     `Issue #42: <what changed>`; no automatic-closing text). Ask
-   before committing, then ask separately before merging into the main
-    branch and deleting the task branch. Never push.
+   before committing. Then follow the settings' **Remote** (missing or
+   unrecognised: `None`):
+   - `None`: ask separately before merging into the main branch and
+     deleting the task branch. Never push.
+   - `Push main after merge`: as `None` for merge and branch deletion,
+     then ask separately before
+     pushing the main branch to its remote.
+   - `Pull request`: no local merge. Ask separately before pushing the
+     task branch and opening a PR against the main branch, with no
+     automatic-closing text. The merge happens on GitHub; keep the local
+     branch (step 3 of a later task offers its cleanup).
+   Push only as **Remote** allows, with separate approval each time;
+   never force-push; never push to another repository.
 
 ## Shared model document
 

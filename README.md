@@ -4,8 +4,8 @@
 
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757.svg)](https://claude.com/claude-code)
-![Claude Code version](https://img.shields.io/badge/Claude_Code-0.3.3-lightgrey.svg)
-![OpenCode package version](https://img.shields.io/badge/OpenCode-0.2.6-lightgrey.svg)
+![Claude Code version](https://img.shields.io/badge/Claude_Code-0.4.0-lightgrey.svg)
+![OpenCode package version](https://img.shields.io/badge/OpenCode-0.3.0-lightgrey.svg)
 
 foreman is a small, opinionated workflow for building software with AI
 coding agents. Like a foreman on site, it gives each job to a worker of
@@ -22,7 +22,7 @@ the right grade, then inspects the work before it is signed off:
   its own homework.
 - **You stay in charge.** Nothing is written before you approve the
   plan, nothing is committed or merged without your yes, and nothing is
-  ever pushed.
+  pushed unless your settings allow it and you approve.
 
 foreman does one part of development only: taking a single task through
 to a merge. It does not write your plan or run audits.
@@ -159,7 +159,8 @@ flowchart TB
     tracker, plan or local report`"]
     record --> commit{"`**8. Commit, then merge**
     each with your yes`"}
-    commit --> done(["Merged, not pushed"])
+    commit --> done(["`Merged locally, or pushed
+    as **Remote** allows`"])
 
     classDef you fill:#fde7c8,stroke:#d9822b,color:#000
     class approve,commit,hand you
@@ -174,7 +175,7 @@ flowchart TB
 | 5. Verify | Runs the project's checks (tests, lint, types) and fixes what fails. |
 | 6. Review | **Claude Code:** independent `foreman:reviewer` on `claude-opus-5-5`.<br>**OpenCode:** independent `foreman-reviewer` on `openai/gpt-6.1-sol#high`.<br><br>**Review method:** `ponytail-review` is the primary path. OpenCode permits disclosed manual fallback only when the skill is unavailable; a skill execution failure blocks approval. Claude Code also permits fallback when the skill cannot run.<br><br>**Findings:** must-fix items are fixed and reviewed once more. If any remain, foreman hands back to you. Items that can wait become new findings. |
 | 7. Record | Moves the finding to Implemented, ticks the plan task with the date, or reports issue completion locally without changing GitHub. |
-| 8. Commit and merge | Shows the diff and message (`F01: ...`), then asks before committing and again before merging. |
+| 8. Commit and merge | Shows the diff and message (`F01: ...`), then asks before committing and again before merging. With **Remote** set, asks separately before pushing main or opening a PR (merged on GitHub). |
 
 ## Model levels
 
@@ -328,7 +329,7 @@ short note on what the file is for.
 
 | File in your project | Template | Purpose |
 |---|---|---|
-| `.foreman.md` | [`settings.md`](shared/templates/settings.md) | Paths, checks, protected data, actions that need approval, extra level A cases |
+| `.foreman.md` | [`settings.md`](shared/templates/settings.md) | Paths, remote (push) mode, checks, protected data, actions that need approval, extra level A cases |
 | Audit tracker | [`code-audit.md`](shared/templates/code-audit.md) | Faults in code that already exists: `F01`, `F02`, ... |
 | Implementation plan | [`implementation-plan.md`](shared/templates/implementation-plan.md) | New work, in phases: `1.1`, `5.2`, ... |
 | Workflow ADR | [`adr-ai-assisted-development-workflow.md`](shared/templates/adr-ai-assisted-development-workflow.md) | Why the project uses this workflow |
