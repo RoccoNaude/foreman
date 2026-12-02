@@ -78,12 +78,14 @@ export async function probe(ctx) {
   // Removing the fixed model must not dispatch to the cheap parent's model.
   const removal = await ctx.model.transform(editor => editor.remove("openai", "gpt-6.1-sol"))
   let dispatched = false
-  const transport = await ctx.session.hook("model.request", () => {
-    dispatched = true
+  let unavailable
+  const transport = await ctx.session.hook("model.request", event => {
+    // 2.4.3 also sends background requests for other agents (seen: build); only the reviewer's count.
+    if (event.agent === "foreman-reviewer" || event.sessionID === unavailable?.id) dispatched = true
     throw new Error("Foreman test: unexpected provider dispatch")
   })
   try {
-    const unavailable = await ctx.session.create({ parentID: parent.id, agent: "foreman-reviewer" })
+    unavailable = await ctx.session.create({ parentID: parent.id, agent: "foreman-reviewer" })
     await ctx.session.prompt({ sessionID: unavailable.id, text: "Review task 9" })
     await ctx.session.wait({ sessionID: unavailable.id })
     assert.equal((await ctx.session.get({ sessionID: unavailable.id })).outcome, "failed",

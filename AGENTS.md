@@ -1,6 +1,7 @@
 # Repository development
 
-- Keep Claude Code working. OpenCode V2 is tested on 2.2.5; do not use V1 plugin APIs.
+- Keep Claude Code working. OpenCode V2 2.2.5 or newer is supported (last
+  tested on 2.4.3); do not use V1 plugin APIs.
 - `shared/` is the source of truth for both integrations. Do not stage or maintain
   copies; OpenCode reads assets relative to its installed module, not the project.
 - OpenCode runtime: `.opencode/plugins/foreman.mjs`, `start-task.md`, `reviewer.md`.
