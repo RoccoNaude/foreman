@@ -59,8 +59,9 @@ claude-opus-5-5 --effort medium` and `--resume` per turn, against a synthetic
 issue with **no** `Model:` line: start-task must ask for the level, the test
 user answers A, then approves plan, commit and merge in separate turns. It
 asserts no edits before plan approval, no commit or merge without its approval,
-one `foreman:reviewer` call on Opus 5.5 (effort `high`, or a disclosed unset
-effort; see #27) whose prompt includes the issue URL, title, body, level and
+one `foreman:reviewer` call on Opus 5.5 (effort `high`; if the host exposes no
+Agent `effort`, start-task must first ask, the test user approves the default
+effort, and the unset effort must be disclosed; see #27) whose prompt includes the issue URL, title, body, level and
 clarification, a `Merge: yes` verdict,
 issue reads only, no push or GitHub write attempts (PreToolUse guard) and no
 automatic-closing text. Usage counts against the owner's Claude subscription.
@@ -217,8 +218,8 @@ Claude Code 2.1.283, `claude-opus-5-5`, `--effort medium`, Team subscription.
   implementation and review gates, then failed the effort assertion: headless
   Claude Code exposes no Agent `effort` parameter, and start-task disclosed
   this in the reviewer prompt. Product gap tracked in
-  [#27](https://github.com/RoccoNaude/foreman/issues/27); the harness now
-  accepts `high` or an explicit disclosure and warns. Third run
+  [#27](https://github.com/RoccoNaude/foreman/issues/27); the harness then
+  accepted `high` or an explicit disclosure and warns. Third run
   `.tmp/live-claude-mbBhRF/` passed through separate commit and merge
   approvals with that warning.
 
@@ -242,5 +243,6 @@ follow-up fixes.
 
 Limits: the Claude Code run uses a synthetic `gh`; real GitHub reads are covered
 by the OpenCode `--issues` run only. Claude Code stop-gate cases beyond the
-missing-level clarification are not exercised live. The level A review effort
-on Claude Code is not `high` until #27 is resolved.
+missing-level clarification are not exercised live. Headless Claude Code cannot
+set the level A review effort to `high`; since #27, start-task asks the owner
+first and the harness asserts that stop, but this has not been run live yet.
