@@ -47,7 +47,8 @@ do not replace project settings, model checks or approval gates.
   put closing keywords such as `Fixes #42` or `Closes #42` in commit
   messages.
 - Follow the normal approved plan, clean-main branching, implementation,
-  checks, independent review and separate commit/merge approvals. Deferred
+  checks, independent review and separate commit/merge approvals, each
+  asked with the tool's interactive question where it exists, else in text. Deferred
   review findings still follow the normal tracker policy. Push only as the
   settings' **Remote** allows, with separate approval each time; never
   force-push; never push to another repository. Opening a PR is a GitHub
