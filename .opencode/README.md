@@ -25,8 +25,9 @@ An available GitHub connector or authenticated `gh` is needed only for issues.
 Missing/ambiguous repository identity, access failures, closed issues, PR URLs
 and unclear acceptance criteria stop for clarification. A missing `Model:` line
 prompts for a level, never an estimate. Tracker and Plan may both be `None` for
-issue-only work. Review uses the supplied issue snapshot; completion is local,
-not a GitHub comment/edit/closure. Remote writes need separate approval.
+issue-only work. Review uses the supplied issue snapshot; completion is reported
+locally; closing follows **Remote** (see shared issue rules). Other remote
+writes need separate approval.
 See [shared issue rules](../shared/github-issues.md) for the full policy.
 
 ## Zed / ACP workaround

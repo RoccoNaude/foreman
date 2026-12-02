@@ -4,8 +4,8 @@
 
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757.svg)](https://claude.com/claude-code)
-![Claude Code version](https://img.shields.io/badge/Claude_Code-0.4.0-lightgrey.svg)
-![OpenCode package version](https://img.shields.io/badge/OpenCode-0.3.0-lightgrey.svg)
+![Claude Code version](https://img.shields.io/badge/Claude_Code-0.5.0-lightgrey.svg)
+![OpenCode package version](https://img.shields.io/badge/OpenCode-0.4.0-lightgrey.svg)
 
 foreman is a small, opinionated workflow for building software with AI
 coding agents. Like a foreman on site, it gives each job to a worker of
@@ -105,9 +105,13 @@ plan (`5.2`), or a GitHub issue (`issue 42`):
   or closed issues, pull-request URLs and unclear acceptance criteria stop the workflow.
 - **No duplicate tracker:** issues remain their own task source; no local
   plan/tracker copy is required.
-- **No automatic GitHub changes:** completion is reported locally. Comments,
-  edits and closure require separate explicit approval. Commit text avoids
-  automatically closing the issue.
+- **Closing follows Remote:** completion is reported locally. With
+  `Pull request`, the PR description says `Closes #N`, so merging the PR
+  closes the issue; with `Push main after merge`, foreman closes it after the
+  approved push, naming the merge commit; with `None`, it stays open. Only
+  when every acceptance criterion is met (else `Refs #N`), only in the
+  checkout's repository, never via commit messages. Other comments, edits
+  and closure require separate explicit approval.
 
 For example, with a full URL and optional notes:
 
