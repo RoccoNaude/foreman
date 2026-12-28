@@ -200,6 +200,16 @@ test("workflow retains stop conditions, approval gates and second-review handbac
   ]) assert.ok(text.includes(requirement), requirement)
 })
 
+test("second review starts a new reviewer session, with the two-review limit unchanged, in both workflows", async () => {
+  const { definitions, prompts } = await commands()
+  await definitions[0].execute({ sessionID: "s", prompt: { text: "F01" }, delivery: "steer" })
+  const claude = readFileSync(new URL("../claude-code/commands/start-task.md", import.meta.url), "utf8")
+  for (const [text, fresh] of [
+    [claude, "a new Agent call; never continue the first one with SendMessage"],
+    [prompts[0].text, "a new `subagent` call without `sessionID`; never resume the first"],
+  ]) assert.ok(text.replace(/\s+/g, " ").includes(`run the reviewer once more. Start this second review yourself from this chat, always in a new reviewer session (${fresh}). Give it everything the first review was given, plus the first review's Must fix findings and what you changed for each. If that second review still has one, stop and hand it to me.`))
+})
+
 test("push follows the Remote setting in both workflows and the settings template", async () => {
   const { definitions, prompts } = await commands()
   await definitions[0].execute({ sessionID: "s", prompt: { text: "F01" }, delivery: "steer" })

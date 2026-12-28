@@ -88,8 +88,12 @@ needs my explicit approval.
    absence permits its disclosed manual fallback. A failed or incomplete
    review blocks progress, not permission to approve it yourself.
    If the review has Must fix findings: fix them on the branch, verify
-   again, and run the reviewer once more; if that second review still
-   has one, stop and hand it to me. Do not start a third review or
+   again, and run the reviewer once more. Start this second review
+   yourself from this chat, always in a new reviewer session
+   (a new `subagent` call without `sessionID`; never resume the first).
+   Give it everything the first review was given, plus the first review's
+   Must fix findings and what you changed for each. If that second review
+   still has one, stop and hand it to me. Do not start a third review or
    commit/merge. Findings that can wait: add them to the tracker as the
    next free ID, in the matching list under **Open findings** (never a
    new block per review), with a **Model** line and source "review of
