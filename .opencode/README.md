@@ -1,7 +1,7 @@
 # Foreman for OpenCode V2
 
 Commands and independent review are implemented for OpenCode V2 **2.2.5 or
-newer**: live acceptance on 2.2.5, automated tests also on 2.4.3. V1 is
+newer**; see the [test records](../tests/README.md) in the repository. V1 is
 unsupported.
 The package is private and not published to npm.
 
@@ -221,8 +221,9 @@ These model-driven checks are separate from the deterministic `npm test` suite.
 
 1. Review [acceptance coverage and step 4 evidence](../tests/README.md) in the
    checkout. Run `npm test` on the installed OpenCode (2.2.5 or newer); rerun the documented live checks when runtime,
-   prompts, permissions or reviewer selection change. Live checks consume tokens.
-   Record the version tested; do not claim live acceptance on a version without
+   prompts, permissions or reviewer selection change, or when an OpenCode release
+   changes plugins, subagents or permissions. Live checks consume tokens.
+   Record the version tested in `tests/README.md` only; do not claim live acceptance on a version without
    rerunning it.
 2. Update `shared/model-levels.md`, runtime pin and tests together for reviewer
    changes. Keep shared formats compatible with Claude Code. Project-specific

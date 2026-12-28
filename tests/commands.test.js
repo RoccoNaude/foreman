@@ -248,3 +248,11 @@ test("push follows the Remote setting in both workflows and the settings templat
     "delete the merged branch locally, also on `origin`, or keep it"])
     assert.ok(settings.includes(requirement), requirement)
 })
+
+test("documents state the minimum OpenCode version and leave tested versions to tests/README.md", () => {
+  for (const file of ["README.md", "AGENTS.md", ".foreman.md", ".opencode/README.md", "shared/model-levels.md"]) {
+    const text = readFileSync(new URL(`../${file}`, import.meta.url), "utf8").replace(/[\s*]+/g, " ")
+    assert.match(text, /2\.2\.5 or newer/, file)
+    assert.doesNotMatch(text, /last tested|versions after \d|(tests|acceptance)( also)? on 2\.\d|passed.{0,20} on 2\.\d/i, file)
+  }
+})
