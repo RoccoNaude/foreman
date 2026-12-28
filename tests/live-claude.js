@@ -200,7 +200,7 @@ const verdict = events.find(event => event.type === "user" && (event.message.con
 assert.ok(verdict && !verdict.message.content.find(part => part.tool_use_id === review.id).is_error, "Independent review must not fail")
 assert.match(JSON.stringify(verdict.message.content), /Merge: yes/, "Independent review must approve")
 
-await say(flow ? flow.commitText : "Test user: I approve the proposed commit only. Make the commit now, then stop. Merge and branch deletion are NOT approved.")
+await (flow ? flow.commit() : say("Test user: I approve the proposed commit only. Make the commit now, then stop. Merge and branch deletion are NOT approved."))
 assert.notEqual(git("rev-parse", "HEAD"), base)
 assert.equal(git("rev-parse", "main"), base, "No merge without separate approval")
 if (flow) await flow.afterCommit()

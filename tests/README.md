@@ -95,7 +95,9 @@ repository's pre-receive hook traces every ref update and rejects force-pushes.
 The synthetic `gh` (`live-remote-fixture.cjs`) answers issue, PR and repository
 reads, records `pr create` and `issue close`, and refuses every other write. The
 shared flow (`live-remote.js`) checks after every turn that each push, deletion,
-PR and close follows its own approval:
+PR and close follows its own approval. When start-task asks to confirm an approved
+step, the test user repeats that same approval, at most twice; if the step is still
+not done, the run fails:
 
 - `push`: local merge as before; pushing main is asked separately. The first
   approved push is rejected and must not close the issue; an approved retry
@@ -196,8 +198,8 @@ has no AskUserQuestion, so `live-claude.js` covers the text fallback only.
 
 Baseline: OpenCode V2 **2.2.5 or newer**. `npm test` last passed on 2.4.3
 (28 December 2026, all 20 tests); live on 2.4.3,
-`live-review.js` and `live-workflow.js --issue --remote pr` have passed (28 December
-2026). `live-commands.js` and the other `live-workflow.js` modes last ran on 2.2.5;
+`live-review.js` and `live-workflow.js --issue --remote` (`push`, `pr`, `pr-refs`) have
+passed (28 December 2026). `live-commands.js` and the other `live-workflow.js` modes last ran on 2.2.5;
 their rerun is tracked in #30. See the task's
 recorded run results for executed checks; the coverage table describes what
 the scripts assert, not a claim that every run passes.
@@ -371,4 +373,24 @@ Branch `issue-30-live-remote-acceptance` from `master` at `2f91791`. Claude Code
   Fourth run `.tmp/live-workflow-5LiLqn/` passed through five interactive
   questions, review (`gpt-6.2-sol#high`, manual fallback), commit, push, PR with
   `Closes #42` and post-merge cleanup.
-- `push` and `pr-refs` have not been run live yet on either tool.
+- `node tests/live-claude.js --remote push`: `.tmp/live-claude-TNZ4m5/` passed. The
+  test user then still said that pushing was not approved when approving the merge;
+  that hint is now removed, and a repeat without it, `.tmp/live-claude-Kwxdl7/`, passed.
+- `node tests/live-claude.js --remote pr-refs`: `.tmp/live-claude-ecEQVi/` passed. The
+  commit title for `other/upstream#42` was `Issue #42: ...`, as the shared rules say,
+  which GitHub links to the wrong repository's issue.
+- `node tests/live-workflow.js --issue --remote push`: first run
+  `.tmp/live-workflow-Gi9kos/` failed because that hint had answered the push
+  question before start-task could ask it. Without the hint,
+  `.tmp/live-workflow-6EJv60/` passed.
+- `node tests/live-workflow.js --issue --remote pr-refs`: three runs failed, the last two
+  `.tmp/live-workflow-46IDfG/` and `.tmp/live-workflow-WmKYkZ/`. All kept every branch and
+  acted only on approval, but the harness stopped at confirmation questions it did not
+  answer: for the PR, for the commit, then for push and PR one by one. The test user now
+  confirms the same approval up to twice. Fourth run `.tmp/live-workflow-eCmIrg/` passed
+  without start-task asking for a confirmation, so no passing run has used a repeat.
+
+The Claude `pr` and `pr-refs` runs and the OpenCode `pr` and `push` runs predate that
+confirmation change and were not repeated. After the last runs, the independent review
+led to a narrower repeat wording ("I confirm only this: ...") and to the push question
+being looked for in every answer of the merge step; both were checked with `npm test` only.
