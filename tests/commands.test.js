@@ -255,11 +255,8 @@ test("push follows the Remote setting in both workflows and the settings templat
   const issues = readFileSync(new URL("../shared/github-issues.md", import.meta.url), "utf8").replace(/\s+/g, " ")
   assert.ok(issues.includes("asked with the tool's interactive question where it exists, else in text"))
   for (const text of [claude, prompts[0].text, issues].map(t => t.replace(/\s+/g, " "))) for (const requirement of [
-    "Before inviting a recheck, confirm the blockers in the same PR's merge details on GitHub, even if `gh pr checks <number> --repo <owner/repo> --required` lists passing checks: another required check may still be waiting to report",
-    "Count an unreported check as pending only if GitHub shows it is waiting for a status to be reported",
-    "`BLOCKED` plus a pending check is not enough. If another blocker exists or cannot be ruled out, explain why and leave the PR open",
-    "Only if pending required checks are the sole blocker, tell the owner they can ask for a recheck in this session",
-    "On their request, reread that same PR with `gh` and repeat all merge checks against the same reviewed tip before offering the merge and asking for explicit approval",
+    "say why and leave it open. If `mergeStateStatus` is `BLOCKED` or `UNSTABLE`, no check has failed and `reviewDecision` is neither `REVIEW_REQUIRED` nor `CHANGES_REQUESTED`, checks may still be pending or unreported: add that",
+    "can ask for a recheck. On that request, repeat every merge condition above against the same reviewed tip, and only if all hold ask the merge question again",
   ]) assert.ok(text.includes(requirement), requirement)
   const settings = readFileSync(new URL("../shared/templates/settings.md", import.meta.url), "utf8").replace(/\s+/g, " ")
   for (const requirement of ["**Remote:** `None`", "`Push main after merge`", "`Pull request`", "Missing or unrecognised: `None`",
