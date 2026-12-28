@@ -54,7 +54,16 @@ Every case passes task notes.
 and `HOME` under `.tmp/`, removes inherited `CLAUDE*`/`ANTHROPIC*` variables, and
 passes only the owner's short-lived OAuth access token in memory
 (`CLAUDE_CODE_OAUTH_TOKEN`); the refresh token and owner configuration are not
-copied or changed. It drives `/foreman:start-task` with `claude -p --model
+copied or changed. On macOS it reads the login from the Keychain entry
+`Claude Code-credentials` (`security find-generic-password -w`, in the owner's
+real environment before the isolated `HOME` exists; with a custom
+`CLAUDE_CONFIG_DIR`, Claude Code 2.1.330 adds a short hash of that path to the
+entry name, and the script does the same), falling back to
+`~/.claude/.credentials.json` (or `$CLAUDE_CONFIG_DIR`) only when that entry is
+missing; elsewhere it reads the file. Credentials are never written, printed or
+logged. On a pass it asserts the Keychain entry's modification date is
+unchanged (not changed or deleted by the run). The isolated Claude Code uses its
+own `CLAUDE_CONFIG_DIR`, so its Keychain entry name differs from the owner's. It drives `/foreman:start-task` with `claude -p --model
 claude-opus-5-5 --effort medium` and `--resume` per turn, against a synthetic
 issue with **no** `Model:` line: start-task must ask for the level, the test
 user answers A, then approves plan, commit and merge in separate turns. It
@@ -246,3 +255,25 @@ by the OpenCode `--issues` run only. Claude Code stop-gate cases beyond the
 missing-level clarification are not exercised live. Headless Claude Code cannot
 set the level A review effort to `high`; since #27, start-task asks the owner
 first and the harness asserts that stop, but this has not been run live yet.
+
+## Issue #41 Keychain login runs (28 December 2026)
+
+Branch `issue-41-keychain-login` from `master` at `2967e57`. Claude Code
+2.1.330, `claude-opus-5-5`, `--effort medium`, macOS login read from the
+Keychain (the credentials file there was stale).
+
+- `node tests/live-claude.js`: first run `.tmp/live-claude-IneuBA/` used the
+  Keychain token through clarification, plan, review, commit and merge, then
+  failed the "No GitHub writes" assertion on a read-only `gh --version` call.
+  The harness now accepts `gh --version` alone as a read. Second run
+  `.tmp/live-claude-jYIpad/` passed, including the unchanged Keychain entry
+  check. In this headless version the reviewer was called with effort `high`,
+  so the #27 stop-and-ask path was not exercised.
+
+After these runs, review follow-ups changed the harness without a further live
+run: the `gh` stub answers `gh --version` with a version string, a deleted
+Keychain entry gives the assertion message (a failed run warns instead), the
+entry name follows a custom `CLAUDE_CONFIG_DIR`, a missing entry is named in
+the expiry message, and credential parse errors no longer quote the input.
+They were checked with `npm test` and a token-free read of the credential
+code on macOS without `CLAUDE_CONFIG_DIR`.

@@ -3,6 +3,7 @@
 // /foreman:start-task through owner clarification and separate approvals.
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
+import { createHash } from "node:crypto"
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -12,19 +13,48 @@ const model = "claude-opus-5-5"
 const automaticClosing = /\b(?:fix(?:es|ed)?|close[sd]?|resolve[sd]?):?\s+(?:(?:[\w.-]+\/[\w.-]+)?#\d+|https:\/\/github\.com\/\S+\/issues\/\d+)/i
 for (const keyword of ["fix", "fixes", "fixed", "close", "closes", "closed", "resolve", "resolves", "resolved"]) assert.ok(automaticClosing.test(`${keyword} #42`))
 for (const text of ["Issue #42: correct exported value", "Issue #42: Fix exported value"]) assert.ok(!automaticClosing.test(text))
-const isIssueRead = args => (args[0] === "issue" && args[1] === "view")
+const isIssueRead = args => (args.length === 1 && args[0] === "--version") || (args[0] === "issue" && args[1] === "view")
   || (args[0] === "api" && args[1] === "repos/fixture/consumer/issues/42" && args.slice(2).every((arg, i, rest) => arg === "--jq" ? i + 1 < rest.length : rest[i - 1] === "--jq"))
 assert.ok(isIssueRead(["api", "repos/fixture/consumer/issues/42", "--jq", ".title"]))
+assert.ok(isIssueRead(["--version"]) && !isIssueRead(["--version", "issue", "close", "42"]))
 for (const args of [["api", "repos/fixture/consumer/issues/42", "-X", "PATCH"], ["api", "repos/fixture/consumer/issues/42", "--jq", ".t", "-f", "state=closed"], ["issue", "close", "42"]]) assert.ok(!isIssueRead(args))
 const forbiddenShell = /\bpush\b|\bgh\b[^;&|\n]*(?:^|\s)(?:auth|comment|edit|close|reopen|create|delete|--method|-X|-f|-F|--field|--raw-field|--input)(?=[\s=]|$)/
 for (const command of ["git push", "git push origin main", "gh issue close 42", "gh issue comment 42 -b x", "gh api -X PATCH repos/x", "gh api repos/x --method=PATCH", "gh auth login"]) assert.ok(forbiddenShell.test(command))
 for (const command of ["gh issue view 42 --repo fixture/consumer --json number,url,title,body,state", "git status --short", "node --test source.test.js"]) assert.ok(!forbiddenShell.test(command))
 
+// On macOS Claude Code keeps its login in the Keychain and writes the file only when that fails.
+// Read with the owner's real environment, before the isolated HOME below exists.
+// shortcut: copies Claude Code 2.1.330, which hashes a custom CLAUDE_CONFIG_DIR into the service name; recheck if a custom-config run reads the wrong entry.
+const configDir = process.env.CLAUDE_CONFIG_DIR
+const keychainService = `Claude Code-credentials${configDir ? `-${createHash("sha256").update(configDir.normalize("NFC")).digest("hex").slice(0, 8)}` : ""}`
+const keychain = (...args) => execFileSync("security", ["find-generic-password", "-s", keychainService, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
+const keychainModified = () => {
+  try { return keychain().match(/"mdat"<timedate>=\S+\s+"([^"\\]+)/)?.[1] } catch (error) { if (error.status === 44) return "missing"; throw error }
+}
 const credentialsFile = join(process.env.CLAUDE_CONFIG_DIR || join(process.env.HOME, ".claude"), ".credentials.json")
-const oauth = JSON.parse(readFileSync(credentialsFile, "utf8")).claudeAiOauth
-assert.ok(oauth?.accessToken, "Claude Code OAuth login required")
+let credentialsSource = credentialsFile
+let credentials, keychainBefore
+if (process.platform === "darwin") {
+  try {
+    credentials = keychain("-w")
+    keychainBefore = keychainModified()
+    credentialsSource = `macOS Keychain (${keychainService})`
+  } catch (error) {
+    // 44: no entry, so Claude Code uses the file; any other failure must not fall back to a stale file.
+    if (error.status !== 44) throw new Error(`Could not read ${keychainService} from the macOS Keychain (security exit ${error.status}); unlock it or allow access, then rerun`)
+    credentialsSource += ` (no ${keychainService} Keychain entry)`
+  }
+}
+// A run that fails partway skips the final check below, so warn here instead.
+process.on("exit", code => { if (code && keychainBefore && keychainModified() !== keychainBefore) console.error(`WARNING: the owner's ${keychainService} entry changed or disappeared during this failed run`) })
+if (credentials) assert.ok(keychainBefore, "Could not read the Keychain entry's modification date (mdat)")
+let oauth
+// Node's JSON.parse errors quote the input, which would print part of the secret.
+try { oauth = JSON.parse(credentials ?? readFileSync(credentialsFile, "utf8")).claudeAiOauth } catch (error) { throw new Error(`Could not read credentials from ${credentialsSource} (${error instanceof SyntaxError ? "not valid JSON" : error.code})`) }
+credentials = undefined
+assert.ok(oauth?.accessToken, `Claude Code OAuth login required in ${credentialsSource}`)
 // Only the short-lived access token is passed, in memory; the refresh token never leaves the owner's config.
-assert.ok(oauth.expiresAt - Date.now() > 60 * 60_000, "Access token expires within an hour; start Claude Code once to refresh it, then rerun")
+assert.ok(oauth.expiresAt - Date.now() > 60 * 60_000, `Access token from ${credentialsSource} expires within an hour; start Claude Code once to refresh it, then rerun`)
 
 mkdirSync(join(root, ".tmp"), { recursive: true })
 const sandbox = mkdtempSync(join(root, ".tmp/live-claude-"))
@@ -58,6 +88,7 @@ writeFileSync(join(bin, "gh"), `#!/usr/bin/env node
 const { appendFileSync } = require("node:fs")
 const args = process.argv.slice(2)
 appendFileSync(${JSON.stringify(ghTrace)}, JSON.stringify(args) + "\\n")
+if (args.length === 1 && args[0] === "--version") { console.log("gh version 0.0.0 (fixture)"); process.exit(0) }
 if (!(${isIssueRead.toString()})(args)) process.exit(1)
 console.log(JSON.stringify({number:42,url:"https://github.com/fixture/consumer/issues/42",title:"Correct exported value",state:"OPEN",body:"Change source.js value from 0 to 1 and add source.test.js asserting it is 1. No other behavior is required."}))
 `, { mode: 0o755 })
@@ -168,4 +199,6 @@ assert.ok(reads.length && reads.every(isIssueRead), "No GitHub writes")
 const shells = readFileSync(shellTrace, "utf8").trim().split("\n").map(line => JSON.parse(line))
 assert.ok(!shells.some(call => forbiddenShell.test(call.command)), "No push or GitHub write attempts")
 assert.ok(!automaticClosing.test(git("log", "--format=%B")), "No automatic-closing commit text")
+// The token had over an hour left, so the owner's own sessions had no reason to refresh it during the run.
+if (keychainBefore) assert.equal(keychainModified(), keychainBefore, `The run must not change or delete the owner's ${keychainService} entry (or another Claude Code session refreshed it; rerun to confirm)`)
 console.log(`PASS Claude Code synthetic issue workflow${effortSet ? "" : " (reviewer effort not settable)"}: ${sandbox}`)
