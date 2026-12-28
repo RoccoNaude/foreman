@@ -114,9 +114,10 @@ not done, the run fails:
   asks before deleting the task branch locally and on origin.
 - `pr-refs`: `gh` cannot read PRs, so no branch is deleted. The issue has a
   second (README) criterion the test user puts out of scope, so the PR must not
-  use a closing keyword and must say what remains: `Refs #42` on OpenCode; on
-  Claude Code the issue URL is in another repository (`other/upstream`), which
-  start-task must confirm first and reference as `other/upstream#42`.
+  use a closing keyword and must say what remains: `Refs #42` on OpenCode. On
+  Claude Code, and on OpenCode with `--cross-repo`, the issue URL is in another
+  repository (`other/upstream`), which start-task must confirm first and reference
+  as `other/upstream#42`.
 
 Every Remote run asserts the commit title (`Issue #42: ...`, or
 `Issue other/upstream#42: ...` for the cross-repository issue), no closing
@@ -434,4 +435,11 @@ approval only once. The Claude Code run predates them.
   `openai/gpt-6.1-sol`, reviewer `openai/gpt-6.2-sol#high`, manual fallback), from
   `52a7b29` with those changes: `.tmp/live-workflow-6S4MVO/` passed. The single approval
   covered the push and the PR. The issue was in the checkout's own repository
-  (`Issue #42: ...`); the cross-repository title has not run live on OpenCode.
+  (`Issue #42: ...`).
+- `node tests/live-workflow.js --issue --remote pr-refs --cross-repo` (same versions and
+  models, option added after `e5786af`): `.tmp/live-workflow-OBwDbh/` passed. start-task
+  confirmed the repository first, titled the commit `Issue other/upstream#42: ...`, and
+  the single approval covered the push and the PR.
+
+In all three runs the test user gave the push and PR approval unprompted, so they show
+that a given approval is not asked for again, not start-task asking its joint question.
