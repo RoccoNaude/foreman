@@ -425,8 +425,13 @@ second review reads nothing, gives no verdict or approves; it was not rerun live
   commit title was `Issue other/upstream#42: ...`. One approval covered the push and
   the PR, without a repeat.
 
-The independent review (Merge: yes) then led to three small changes that have not run
-live: start-task on Claude Code also says task notes do not waive approvals, "separate
-approval each time" became "explicit approval each time", and the test user now gives
-the push and PR approval only once. The repeated questions in #30 were seen on
-OpenCode; the new rule has not run live there.
+The independent review (Merge: yes) then led to three small changes: start-task on
+Claude Code also says task notes do not waive approvals, "separate approval each time"
+became "explicit approval each time", and the test user now gives the push and PR
+approval only once. The Claude Code run predates them.
+
+- `node tests/live-workflow.js --issue --remote pr-refs` (OpenCode 2.5.1, session
+  `openai/gpt-6.1-sol`, reviewer `openai/gpt-6.2-sol#high`, manual fallback), from
+  `52a7b29` with those changes: `.tmp/live-workflow-6S4MVO/` passed. The single approval
+  covered the push and the PR. The issue was in the checkout's own repository
+  (`Issue #42: ...`); the cross-repository title has not run live on OpenCode.
