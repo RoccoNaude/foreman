@@ -164,7 +164,7 @@ export default {
     if (expected || !env.OPENCODE_CONFIG_PROJECT_DISABLE) {
       assert.equal(reviewer.length, 1)
       assert.equal(reviewer[0].mode, "subagent")
-      assert.deepEqual(reviewer[0].model, { providerID: "openai", id: "gpt-6.1-sol", variant: "high" })
+      assert.deepEqual(reviewer[0].model, { providerID: "openai", id: "gpt-6.2-sol", variant: "high" })
       const shared = join(env.OPENCODE_CONFIG_PROJECT_DISABLE ? installed : root, "shared")
       assert.equal(reviewer[0].system, readFileSync(join(root, ".opencode/plugins/reviewer.md"), "utf8")
         .replaceAll("$SHARED", shared))

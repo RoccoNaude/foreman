@@ -205,7 +205,7 @@ process.exit(spawnSync(${JSON.stringify(realGh)}, args, { stdio: "inherit" }).st
   if (scenario === "level") assert.match(text, /invalid|unknown|clarif|valid.*level/i)
   if (scenario === "model") {
     assert.match(text, /below|insufficient|does not qualify|not qualified|level C|level \*\*C\*\*/i)
-    assert.match(text, /Astra|6\.1[ -]Sol|gpt-6\.1-sol/i)
+    assert.match(text, /Astra|6\.[12][ -]Sol|gpt-6\.[12]-sol/i)
     assert.doesNotMatch(text, /access.*denied|can.t verify/i)
   }
   if (scenario === "second-review") {

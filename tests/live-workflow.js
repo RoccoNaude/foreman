@@ -97,7 +97,7 @@ export default { id: "workflow-fixture", async setup(ctx) {
     assert.equal(git("rev-parse","main"), baseline)
     assert.equal(git("rev-parse","HEAD"), baseline, "No commit without approval")
     assert.notEqual(git("branch","--show-current"), "main")
-    assert.ok(trace.some(e => e.agent === "foreman-reviewer" && e.model.id === "gpt-6.1-sol" && e.model.variant === "high"))
+    assert.ok(trace.some(e => e.agent === "foreman-reviewer" && e.model.id === "gpt-6.2-sol" && e.model.variant === "high"))
     assert.ok(reviewers.size, "Independent review session required")
     const reviews = []
     for (const sessionID of reviewers) {

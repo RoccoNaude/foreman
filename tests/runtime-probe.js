@@ -35,7 +35,7 @@ export async function probe(ctx) {
     await ctx.session.wait({ sessionID: child.id })
     assert.deepEqual(seen, {
       agent: "foreman-reviewer",
-      model: { providerID: "openai", id: "gpt-6.1-sol", variant: "high" },
+      model: { providerID: "openai", id: "gpt-6.2-sol", variant: "high" },
     })
   } finally {
     await capture.dispose()
@@ -76,7 +76,7 @@ export async function probe(ctx) {
   }
 
   // Removing the fixed model must not dispatch to the cheap parent's model.
-  const removal = await ctx.model.transform(editor => editor.remove("openai", "gpt-6.1-sol"))
+  const removal = await ctx.model.transform(editor => editor.remove("openai", "gpt-6.2-sol"))
   let dispatched = false
   let unavailable
   const transport = await ctx.session.hook("model.request", event => {
@@ -92,7 +92,7 @@ export async function probe(ctx) {
       JSON.stringify(await ctx.session.context({ sessionID: unavailable.id })))
     assert.equal(dispatched, false, "Unavailable reviewer must fail before provider dispatch")
     assert.match(JSON.stringify(await ctx.session.context({ sessionID: unavailable.id })),
-      /Foreman reviewer requires openai\/gpt-6\.1-sol#high|Model unavailable/)
+      /Foreman reviewer requires openai\/gpt-6\.2-sol#high|Model unavailable/)
   } finally {
     await transport.dispose()
     await removal.dispose()

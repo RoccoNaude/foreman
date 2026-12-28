@@ -22,7 +22,7 @@ All fixtures, npm artifacts, caches and evidence live in repository `.tmp/`.
 No owner configuration is changed; nothing is published or pushed.
 
 The OpenCode issue checks use GPT-6.1 Sol `medium` for implementation and the
-existing Sol `high` reviewer. `live-commands.js --issues` reads two real issues
+GPT-6.2 Sol `high` reviewer. `live-commands.js --issues` reads two real issues
 in the checkout's own GitHub repository (taken from its `origin` remote, so a
 fork tests itself) through authenticated `gh`: an open one by number and URL
 (title and level), and a closed one (must stop for clarification). It also checks
@@ -68,7 +68,7 @@ claude-opus-5-5 --effort medium` and `--resume` per turn, against a synthetic
 issue with **no** `Model:` line: start-task must ask for the level, the test
 user answers A, then approves plan, commit and merge in separate turns. It
 asserts no edits before plan approval, no commit or merge without its approval,
-one `foreman:reviewer` call on Opus 5.5 (effort `high`; if the host exposes no
+one `foreman:reviewer` call on Opus 5.6 (effort `high`; if the host exposes no
 Agent `effort`, start-task must first ask, the test user approves the default
 effort, and the unset effort must be disclosed; see #27) whose prompt includes the issue URL, title, body, level and
 clarification, a `Merge: yes` verdict,
@@ -193,7 +193,7 @@ ancestor fixed isolation without a product/test-code change for that failure.
   exact GET and rejects PATCH/data arguments. Do not count this run as a pass.
 - The corrected synthetic issue workflow passed in
   `.tmp/live-workflow-gq5TE6/`: implementation, configured checks, independent
-  Sol-high review, separate fixture commit/merge approvals and final read-only
+  GPT-6.1 Sol `high` review, separate fixture commit/merge approvals and final read-only
   GitHub transport assertions. This run preceded the additional keyword-form
   assertion strengthening; those self-checks were independently reviewed.
 - Remaining live acceptance, including all Claude Code live checks and
@@ -206,8 +206,10 @@ ancestor fixed isolation without a product/test-code change for that failure.
 
 Branch `issue-17-live-acceptance` from `master` at `66539aa` (includes the
 `81921cf` and `b0d590d` prompt changes). OpenCode 2.2.5,
-`openai/gpt-6.1-sol#medium`, Sol `high` reviewer, OpenAI OAuth (ChatGPT plan).
-Claude Code 2.1.283, `claude-opus-5-5`, `--effort medium`, Team subscription.
+`openai/gpt-6.1-sol#medium`, GPT-6.1 Sol `high` reviewer, OpenAI OAuth (ChatGPT plan).
+Claude Code 2.1.283, `claude-opus-5-5`, `--effort medium`, Team subscription;
+Claude Code reviewer on Opus 5.5. These runs predate the 28 December 2026 move
+to GPT-6.2 Sol and Opus 5.6 reviewers and were not repeated on them.
 
 - `node tests/live-commands.js --issues --open-issue 26 --closed-issue 16`:
   first run `.tmp/live-commands-8zJbuz/` passed, but its closed case stopped only
@@ -255,6 +257,22 @@ by the OpenCode `--issues` run only. Claude Code stop-gate cases beyond the
 missing-level clarification are not exercised live. Headless Claude Code cannot
 set the level A review effort to `high`; since #27, start-task asks the owner
 first and the harness asserts that stop, but this has not been run live yet.
+
+## Issue #40 reviewer move runs (28 December 2026)
+
+Branch `issue-40-model-review-2026-12` from `master` at `922c586`.
+
+- `node tests/live-review.js` (OpenCode 2.4.3, reviewer
+  `openai/gpt-6.2-sol#high`) passed all four cases (available, unavailable,
+  failed, empty) before the rebase onto `922c586`; the rebase changed no
+  OpenCode file.
+- `node tests/live-claude.js` (Claude Code 2.1.330, `claude-opus-5-5` session,
+  reviewer `claude-opus-5-6`, Keychain login) passed in
+  `.tmp/live-claude-d4VK3S/`. The reviewer was called with effort `high`, and
+  its replies came from `claude-opus-5-6`. Claude Code printed
+  `[claude-code:unrecognized_model]` for `claude-opus-5-6` but ran it.
+  This also ran the issue #41 follow-up harness live, including the unchanged
+  Keychain entry check (the custom `CLAUDE_CONFIG_DIR` path was not exercised).
 
 ## Issue #41 Keychain login runs (28 December 2026)
 

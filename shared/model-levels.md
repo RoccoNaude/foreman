@@ -48,36 +48,51 @@ adds its own level A cases in its settings file (`.foreman.md`, section
 
 ## Models per level
 
-Last checked: 12 November 2026
+Last checked: 28 December 2026
 
 | Level | Anthropic (Claude Code) | OpenAI | Local (llama.cpp) |
 |---|---|---|---|
-| A | Opus 5.5 (`claude-opus-5-5`); Fable 5.2 (`claude-fable-5-2`), see "Level A model" | GPT-6 Astra, GPT-6.1 Sol | none |
-| B | Sonnet 5.5 (`claude-sonnet-5-5`) | GPT-6.1 Terra, GPT-6 Sol | none |
+| A | Opus 5.6 (`claude-opus-5-6`); Opus 5.5 (`claude-opus-5-5`) | GPT-6.3 Astra, GPT-6.2 Sol, GPT-6.1 Sol | none |
+| B | Sonnet 5.6 (`claude-sonnet-5-6`) | GPT-6.1 Terra, GPT-6 Sol | none |
 | C | Haiku 5.5 (`claude-haiku-5-5`) | GPT-6 Luna | Qwen3.8-27B:THINKING (Q3), trial only |
 
-- **Level A model:** Opus 5.5 by default. Use Fable 5.2 only for a
-  level A task the owner names as hard, or after `/foreman:start-task`
-  hands a task back because a second review still has a Must fix
-  finding. Fable 5.2 uses about twice the allowance of Opus 5.5, and on
-  Pro and Team standard seats it runs on usage credits.
+- **Level A model:** Opus 5.6 by default, also for a task the owner
+  names as hard or after `/foreman:start-task` hands a task back
+  because a second review still has a Must fix finding. Opus 5.5 stays
+  placed; use it where Opus 5.6 is not available (Opus 5.6 needs
+  30-day data retention, so organisations on zero data retention
+  cannot use it).
 - **Not placed** (strength relative to the levels not known; place once
   checked): GPT-5.6 Cyber; all "Fast" and "Ultrafast" variants;
   Qwen3.8-27B:INSTRUCT, Qwen3.6-27B, Gemma-4-12B, Gemma-4-26B-A4B.
-- **Not used** (superseded by the models above): Fable 5.1 and Fable 5
-  (weaker than Opus 5.5 and dearer than Fable 5.2); Opus 5, 4.8, 4.7,
-  4.6; Sonnet 5, 4.6; Haiku 4.5; the older GPT-5.6 Sol, Terra and Luna.
-- **Sources:** Anthropic models from the Claude Code model picker.
-  Anthropic placement (12 November 2026) from Anthropic's launch
-  tables and pricing, Snorkel's coding benchmark, Cognition's
-  FrontierCode 2.0 results and Tech Insider's Opus, Sonnet and Haiku
-  5.5 comparison; mostly vendor-reported. Usage cost per model
-  inferred from API prices; Anthropic does not publish subscription
-  rates. OpenAI placement from third-party comparisons (TrueFoundry,
-  Lindy, LiteLLM, Respan; 1 November 2026), which disagree on names
-  and scores; not checked against OpenAI's own documentation. Local
-  models: vendor-reported scores only, and Q3 quantisation lowers
-  quality.
+- **Not used** (superseded by the models above): Fable 5.2, 5.1 and 5
+  (weaker than Opus 5.6 on the Artificial Analysis index and dearer);
+  Opus 5, 4.8, 4.7, 4.6; Sonnet 5.5, 5, 4.6; Haiku 4.5; GPT-6.2 Astra
+  and GPT-6 Astra (superseded by GPT-6.3 Astra); the older
+  GPT-5.6 Sol, Terra and Luna.
+- **Sources:** Anthropic and OpenAI models from the Claude Code and
+  OpenCode model pickers. Anthropic API prices and Opus 5.6's
+  30-day retention requirement from Anthropic's Claude API reference
+  (models table, 10 December 2026): Opus 5.6 and Sonnet 5.6 cost the
+  same as the 5.5 models. Anthropic placement (28 December 2026) from
+  Anthropic's launch tables (as reported by third parties), Artificial Analysis's Intelligence
+  Index (Opus 5.6 65, three points above Fable 5.2 at about a tenth of
+  the cost per task; Sonnet 5.6 59) and Snorkel's Senior SWE-Bench
+  (Opus 5.6 and Sonnet 5.6 within about two points); third-party
+  and vendor-reported, not checked against Anthropic's documentation.
+  Reported Opus 5.6 regressions against Opus 5.5:
+  SWE-bench Multimodal (Vals AI) and PhysicianBench. Usage cost per
+  model inferred from API prices; Anthropic does not publish
+  subscription rates. OpenAI placement from third-party comparisons
+  (Vals AI, Benchleader, Respan, Emergent; 28 December 2026), which
+  disagree on scores: GPT-6.2 Sol leads GPT-6.1 Sol on most coding
+  indices but trails it by three points on Artificial Analysis's
+  Coding Agent Index. OpenAI API prices per million tokens from
+  third-party price trackers (December 2026): GPT-6.3 Astra $8 input,
+  $40 output; GPT-6.2 Sol $2 input, $10 output. Not checked against
+  OpenAI's own documentation.
+  Local models: vendor-reported scores only, and Q3 quantisation
+  lowers quality.
 
 ## Reviewer
 
@@ -86,18 +101,24 @@ model implemented it (cheap implementer, strong reviewer):
 
 | Tool | Reviewer | Model | Effort |
 |---|---|---|---|
-| Claude Code | `foreman:reviewer` (`claude-code/agents/reviewer.md`) | `claude-opus-5-5` | `medium`; `high` for level A tasks. Both set on the Agent call by `/foreman:start-task` (see Known behaviour). |
-| OpenCode V2 | `foreman-reviewer` (`.opencode/plugins/reviewer.md`) | `openai/gpt-6.1-sol` | pinned `high` variant in `reviewerModel` (`.opencode/plugins/foreman.mjs`); never inherit the implementer's model |
+| Claude Code | `foreman:reviewer` (`claude-code/agents/reviewer.md`) | `claude-opus-5-6` | `medium`; `high` for level A tasks. Both set on the Agent call by `/foreman:start-task` (see Known behaviour). |
+| OpenCode V2 | `foreman-reviewer` (`.opencode/plugins/reviewer.md`) | `openai/gpt-6.2-sol` | pinned `high` variant in `reviewerModel` (`.opencode/plugins/foreman.mjs`); never inherit the implementer's model |
 | Hermes Agent | planned, not built | a level A model from this table | to set |
 
-The reviewer stays on Opus 5.5 even though Fable 5.2 is stronger: it
-must be available on every merge, and Fable 5.2 needs usage credits on
-some seats (checked 12 November 2026).
+The reviewers moved on 28 December 2026 from Opus 5.5 and GPT-6.1 Sol
+to Opus 5.6 and GPT-6.2 Sol. A reviewer must be available on every
+merge, so GPT-6.3 Astra (about four times the API price of GPT-6.2 Sol,
+see Sources) is not the reviewer.
+Opus 5.6 needs 30-day data retention, so an organisation on zero data
+retention cannot run the Claude Code reviewer as shipped. Until there
+is a fallback, it must change `model:` in `claude-code/agents/reviewer.md`
+to `claude-opus-5-5`, and reapply that after each plugin update.
 
 ## Known behaviour (Claude Code)
 
 Tested 1 November 2026, reviewer on `claude-opus-5-5` (session effort,
-effort on the Agent call, effort the agent saw):
+effort on the Agent call, effort the agent saw; this table not yet
+repeated on `claude-opus-5-6`):
 
 | Session | Call | Seen |
 |---|---|---|
@@ -113,6 +134,12 @@ default is unknown. Either way `/foreman:start-task` sets `medium`, or
 `high` for level A, on every call. The reviewer ran `ponytail-review`
 through the Skill tool.
 
+On 28 December 2026 `tests/live-claude.js` passed with the reviewer on
+`claude-opus-5-6` (Claude Code 2.1.330, Opus 5.5 session, effort `high`
+on the Agent call). Claude Code 2.1.330 warned `unrecognized_model` for
+`claude-opus-5-6` but ran it; the reviewer's replies came from that
+model.
+
 Headless `claude -p` (2.1.283, tested 15 November 2026) exposes no Agent
 `effort` parameter. `/foreman:start-task` then discloses the unset effort
 and, for level A, asks the owner before reviewing at the default effort.
@@ -125,7 +152,9 @@ global and project-local configurations. The independent reviewer used
 model/provider/variant substitution instead of silently inheriting the parent.
 Supported: 2.2.5 or newer. On 2 December 2026 the automated tests (installed
 tarball, reviewer pin, pre-dispatch guard, permissions) also passed on
-**2.4.3**; live acceptance there is pending.
+**2.4.3**; live acceptance there is pending. The reviewer pin moved to
+`openai/gpt-6.2-sol#high` on 28 December 2026; `tests/live-review.js`
+(available, unavailable, failed and empty review) passed with it on 2.4.3.
 
 `ponytail-review` is the **primary** review path and is installed separately.
 Only absence from the skill registry allows a disclosed complete manual fallback;

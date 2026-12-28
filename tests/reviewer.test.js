@@ -17,7 +17,7 @@ async function reviewer() {
 
 test("reviewer replaces inherited model and privileges, and reload is repeatable", async () => {
   const agent = await reviewer()
-  assert.deepEqual(agent.model, { providerID: "openai", id: "gpt-6.1-sol", variant: "high" })
+  assert.deepEqual(agent.model, { providerID: "openai", id: "gpt-6.2-sol", variant: "high" })
   assert.equal(agent.mode, "subagent")
   assert.deepEqual(agent, await reviewer())
   assert.deepEqual(agent.permissions, [
@@ -40,14 +40,14 @@ test("dispatch guard blocks fallback models and variants, not other agents", asy
     agent: { transform: async () => {} },
     session: { hook: async (kind, callback) => { if (kind === "context") guard = callback } },
   })
-  const model = { providerID: "openai", id: "gpt-6.1-sol", variant: "high" }
+  const model = { providerID: "openai", id: "gpt-6.2-sol", variant: "high" }
   const event = { agent: "foreman-reviewer", model, system: [] }
   await guard(event)
   assert.match(event.system[1].text, /unavailable.*manual fallback/)
   await guard({ agent: "build", model: {}, system: [] })
   for (const override of [{ id: "gpt-6-luna" }, { providerID: "proxy" }, { variant: undefined }]) {
     await assert.rejects(() => guard({ agent: "foreman-reviewer", model: { ...model, ...override }, system: [] }),
-      /requires openai\/gpt-6.1-sol#high.*Review blocked/)
+      /requires openai\/gpt-6.2-sol#high.*Review blocked/)
   }
 })
 
