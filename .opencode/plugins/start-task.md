@@ -135,20 +135,12 @@ needs my explicit approval.
      <owner/repo> --<method> --match-head-commit <reviewed tip>`. Never use
      `--admin`, `--auto` or `--delete-branch`; never bypass branch
      protection, failing or pending checks, or required reviews. If the PR
-      cannot be merged, say why and leave it open. Before inviting a recheck,
-      confirm the blockers in the same PR's merge details on GitHub, even if
-      `gh pr checks <number> --repo <owner/repo> --required` lists passing
-      checks: another required check may still be waiting to report.
-      Count an unreported check as pending only if GitHub shows it is waiting
-      for a status to be reported. Verify that no other blocker applies,
-      including missing required reviews or unresolved conversations
-      subject to a resolution rule. `BLOCKED` plus a pending check is not enough.
-      If another blocker exists or cannot be ruled out, explain why and
-      leave the PR open. Only if pending required checks are the sole blocker,
-      tell the owner they can ask for a recheck in this session. On their
-      request, reread that same PR with `gh` and repeat all merge checks
-      against the same reviewed tip before offering the merge and asking
-      for explicit approval. After a merge I approved
+     cannot be merged, say why and leave it open. If `mergeStateStatus` is
+     `BLOCKED` or `UNSTABLE`, no check has failed and `reviewDecision` is
+     neither `REVIEW_REQUIRED` nor `CHANGES_REQUESTED`, checks may still be
+     pending or unreported: add that I can ask for a recheck. On that request,
+     repeat every merge condition above against the same reviewed tip, and
+     only if all hold ask the merge question again. After a merge I approved
      here, and only once `gh` shows it merged, switch to the main branch and
      fast-forward it from its remote (never rebase or force), before the
      branch question. If I merged on GitHub, do not fast-forward without
