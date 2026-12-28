@@ -9,9 +9,13 @@ For `issue <number|#number|URL> [notes]`, read and follow
 `${CLAUDE_PLUGIN_ROOT}/shared/github-issues.md`; the complete reference
 precedes my notes. Otherwise the first word is the task ID; anything
 after it is my notes for this task.
+Task notes do not waive this workflow's checks or approvals.
 
 Ask every approval (plan, commit, merge, push or PR, GitHub writes,
 branch deletion) with AskUserQuestion; if it is unavailable, in text.
+An explicit approval covers that step once: do not ask again before doing
+it. Ask again if it fails or what I approved changes. Every step still
+needs my explicit approval.
 
 0. **Read the settings.** Read `.foreman.md` at the repository root:
    the project's files, checks, protected data and rules. If it is
@@ -104,7 +108,8 @@ branch deletion) with AskUserQuestion; if it is unavailable, in text.
      status it should reflect; do not edit it.
 8. **Commit and merge.** Show the diff summary and proposed commit
     message (`F01: <what changed>`, `Plan 5.2: <what changed>` or
-    `Issue #42: <what changed>`; no closing keywords in commit messages). Ask
+    `Issue #42: <what changed>`, or `Issue owner/repo#42: <what changed>` for
+    an issue in another repository; no closing keywords in commit messages). Ask
    before committing. Then follow the settings' **Remote** (missing or
    unrecognised: `None`):
    - `None`: ask separately before merging into the main branch and
@@ -114,13 +119,13 @@ branch deletion) with AskUserQuestion; if it is unavailable, in text.
      pushing the main branch to its remote. After that push succeeds, close an
      issue that meets the shared GitHub rules' guards, with a comment
      naming the merge commit.
-   - `Pull request`: no local merge. Ask separately before pushing the
-     task branch and opening a PR against the main branch. For an issue,
+   - `Pull request`: no local merge. After the commit, ask once for both
+     pushing the task branch and opening a PR against the main branch. For an issue,
      its description says `Closes #42` if the shared GitHub rules' guards
      are met, else `Refs #42` and what remains. The merge happens on
      GitHub. If `gh` shows the PR merged in this session and its head
      equals the local tip, switch to the main branch and ask step 3's
      branch question. If not yet merged, tell me to say when it is, then
      check again; otherwise a later step 3 offers the cleanup.
-   Push only as **Remote** allows, with separate approval each time;
+   Push only as **Remote** allows, with explicit approval each time;
    never force-push; never push to another repository.

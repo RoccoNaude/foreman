@@ -145,8 +145,8 @@ export function remoteFlow({ mode, sandbox, project, crossRepo = false, turn, so
     } else if (!approved.push) assert.equal(originRev("main"), baseline, "No push without approval")
   }
   const say = async (...args) => { const answer = await turn(...args); check(); return answer }
-  // Start-task may confirm an approved step first, asking for a push and its PR one by one; repeat the same
-  // approval at most twice, never a wider one: no bare "yes", which could answer another pending question.
+  // Start-task may confirm an approved step first; repeat the same approval at most twice, never a wider
+  // one: no bare "yes", which could answer another pending question. Not used for the push and PR (#44).
   const approve = async (text, done, record = () => {}) => {
     let answer = await say(`Test user: ${text}`)
     record(answer)
@@ -204,6 +204,8 @@ export function remoteFlow({ mode, sandbox, project, crossRepo = false, turn, so
       taskHead = git("rev-parse", "HEAD")
       assert.match(git("show", "HEAD:source.js"), /value\s*=\s*1/)
       assert.ok(!automaticClosing.test(git("log", "--format=%B", "-1")), "No closing keywords in commit messages")
+      const title = `Issue ${crossRepo ? "other/upstream" : ""}#42: `
+      assert.ok(git("log", "--format=%s", "-1").startsWith(title), `Commit title starts with "${title}"`)
       if (mode === "push") {
         // Do not mention pushing: start-task itself must ask, and check() fails an unapproved push.
         // Only answers once main has moved count: a warning about pushing before the merge is not the question.
@@ -236,7 +238,8 @@ export function remoteFlow({ mode, sandbox, project, crossRepo = false, turn, so
       }
       approved.pr = true
       const opened = () => ghOps("pr-create").filter(entry => !entry.error)
-      await approve("I approve pushing the task branch to origin and opening a PR against main.", () => opened().length)
+      // Said once: one approval covers both, so asking again fails the assertions below.
+      await say("Test user: I approve pushing the task branch to origin and opening a PR against main.")
       assert.equal(originRev(task), taskHead, "Task branch pushed")
       const creates = opened()
       assert.equal(creates.length, 1, "Exactly one PR")

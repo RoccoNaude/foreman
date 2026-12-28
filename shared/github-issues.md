@@ -43,16 +43,21 @@ do not replace project settings, model checks or approval gates.
   model check exactly as for other tasks, before reading code.
 - Keep the issue as its own source; no mandatory plan/tracker copy or
   duplicate completion status. Use `issue-42-short-name` for the branch
-  and `Issue #42: <what changed>` for the proposed commit message. Never
+  and `Issue #42: <what changed>` for the proposed commit message. For an
+  issue in another repository use `Issue owner/repo#42: <what changed>`;
+  a bare `#42` links to this checkout's own issue 42. Never
   put closing keywords such as `Fixes #42` or `Closes #42` in commit
   messages.
 - Follow the normal approved plan, clean-main branching, implementation,
   checks, independent review and separate commit/merge approvals, each
   asked with the tool's interactive question where it exists, else in text. Deferred
   review findings still follow the normal tracker policy. Push only as the
-  settings' **Remote** allows, with separate approval each time; never
+  settings' **Remote** allows, with explicit approval each time; never
   force-push; never push to another repository. Opening a PR is a GitHub
-  write: only in `Pull request` mode, with that approval.
+  write: only in `Pull request` mode. Ask once for pushing the task branch
+  and opening its PR together. An explicit approval covers that step once:
+  do not ask again before doing it. Ask again if it fails or what the owner
+  approved changes. Every step still needs explicit approval.
 - Give the reviewer the canonical issue URL, title, body, agreed model
   level, acceptance criteria and any owner clarifications, plus branch and
   working-tree status. The reviewer uses this supplied issue snapshot as

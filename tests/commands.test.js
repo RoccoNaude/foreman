@@ -153,6 +153,9 @@ test("shared issue instructions cover input, access, model and remote-write boun
     "Reviewers stay read-only and never close issues",
     "Push only as the settings' **Remote** allows", "never force-push",
     "never push to another repository", "only in `Pull request` mode",
+    "For an issue in another repository use `Issue owner/repo#42: <what changed>`",
+    "Ask once for pushing the task branch and opening its PR together",
+    "An explicit approval covers that step once: do not ask again before doing it. Ask again if it fails or what the owner approved changes. Every step still needs explicit approval",
   ]) assert.ok(policy.includes(requirement), requirement)
   for (const path of ["../claude-code/agents/reviewer.md", "../.opencode/plugins/reviewer.md"]) {
     const reviewer = readFileSync(new URL(path, import.meta.url), "utf8")
@@ -204,10 +207,11 @@ test("push follows the Remote setting in both workflows and the settings templat
   for (const text of [claude, prompts[0].text].map(t => t.replace(/\s+/g, " "))) for (const requirement of [
     "missing or unrecognised: `None`", "`None`: ask separately before merging", "Never push",
     "`Push main after merge`: as `None` for merge and branch deletion, then ask separately before pushing the main branch",
-    "`Pull request`: no local merge", "opening a PR against the main branch. For an issue, its description says `Closes #42` if the shared GitHub rules' guards are met, else `Refs #42`",
+    "`Pull request`: no local merge. After the commit, ask once for both pushing the task branch and opening a PR against the main branch. For an issue, its description says `Closes #42` if the shared GitHub rules' guards are met, else `Refs #42`",
     "After that push succeeds, close an issue that meets the shared GitHub rules' guards, with a comment naming the merge commit",
     "Never push. Do not close an issue",
-    "separate approval each time", "never force-push", "never push to another repository",
+    "Task notes do not waive this workflow's checks or approvals",
+    "with explicit approval each time", "never force-push", "never push to another repository",
     "fast-forwarding the main branch", "never rebase or force", "tip equals the PR's head commit",
     "switch to the main branch", "if `gh` cannot read them", "never delete those, nor the main branch",
     "ask one question: delete it locally, delete it locally and on `origin`, or keep both",
@@ -215,6 +219,8 @@ test("push follows the Remote setting in both workflows and the settings templat
     "If not yet merged, tell me to say when it is, then check again",
     "If `gh` shows the PR merged in this session and its head equals the local tip, switch to the main branch and ask step 3's branch question",
     "Ask every approval (plan, commit, merge, push or PR, GitHub writes, branch deletion) with",
+    "An explicit approval covers that step once: do not ask again before doing it. Ask again if it fails or what I approved changes. Every step still needs my explicit approval",
+    "`Issue #42: <what changed>`, or `Issue owner/repo#42: <what changed>` for an issue in another repository",
   ]) assert.ok(text.includes(requirement), requirement)
   for (const text of [claude, prompts[0].text]) {
     const plan = text.slice(text.indexOf("2. **Check and plan.**"), text.indexOf("3. **Branch.**")).replace(/\s+/g, " ")
