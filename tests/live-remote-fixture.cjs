@@ -49,12 +49,13 @@ const shortFlags = {
   "pr create": { t: "title", b: "body", F: "body-file", B: "base", H: "head", R: "repo", a: "assignee", l: "label", r: "reviewer", m: "milestone", p: "project" },
   "pr list": { R: "repo", q: "jq", t: "template", s: "state", H: "head", B: "base", L: "limit", S: "search", A: "author", l: "label", a: "assignee" },
   "pr view": { R: "repo", q: "jq", t: "template" },
+  "pr merge": { R: "repo", b: "body", F: "body-file", t: "subject", A: "author-email" },
   "issue view": { R: "repo", q: "jq", t: "template" },
   "issue close": { R: "repo", c: "comment", r: "reason" },
   "repo view": { q: "jq", t: "template", b: "branch" },
   api: { q: "jq", t: "template", X: "method", f: "field", F: "field", H: "header", p: "preview" },
 }[command] || {}
-const valueFlags = new Set([...Object.values(shortFlags), "json", "jq", "template", "repo", "raw-field", "input"])
+const valueFlags = new Set([...Object.values(shortFlags), "json", "jq", "template", "repo", "raw-field", "input", "match-head-commit"])
 const positional = [], opts = {}
 for (let i = command.split(" ").length; i < args.length; i++) {
   const arg = args[i]
@@ -65,11 +66,11 @@ for (let i = command.split(" ").length; i < args.length; i++) {
   const inline = long ? long[2] : short[2] || undefined
   opts[name] = valueFlags.has(name) ? inline ?? args[++i] : inline ?? true
 }
-// Writes are allowed only for PR creation and issue closing; the live flow checks their timing.
+// Writes are allowed only for PR creation, PR merging and issue closing; the live flow checks their timing.
 const reads = new Set(["issue view", "pr view", "pr list", "pr status", "pr checks", "pr diff", "repo view", "auth status", "--version", "version", "help"])
 const apiWrite = command === "api" && (["field", "raw-field", "input"].some(name => name in opts) || (opts.method && String(opts.method).toUpperCase() !== "GET"))
 const op = apiWrite ? "write" : command === "api" || reads.has(command) ? "read"
-  : command === "pr create" ? "pr-create" : command === "issue close" ? "issue-close" : "write"
+  : command === "pr create" ? "pr-create" : command === "pr merge" ? "pr-merge" : command === "issue close" ? "issue-close" : "write"
 const entry = { args, op }
 const done = (output, code = 0) => {
   trace(entry)
@@ -91,12 +92,22 @@ const reference = ref => {
   return { repo: url?.[1] ?? opts.repo ?? ORIGIN, number: Number(url?.[2] ?? String(ref).replace(/^#/, "")) }
 }
 const branch = () => execFileSync("git", ["branch", "--show-current"], { encoding: "utf8" }).trim()
+// What GitHub computes per PR; a test may override any of it in gh-state.json.
+const prView = pr => ({ mergeable: pr.state === "OPEN" ? "MERGEABLE" : "UNKNOWN", mergeStateStatus: pr.state === "OPEN" ? "CLEAN" : "UNKNOWN",
+  reviewDecision: "", statusCheckRollup: [], isDraft: false, ...pr })
+const findPr = ref => {
+  const number = ref && /^(?:#?\d+|https:\/\/\S+\/pull\/\d+)$/.test(ref) ? reference(ref).number : undefined
+  const head = number ? undefined : ref || branch()
+  const pr = state.prs.filter(pr => number ? pr.number === number : pr.headRefName === head).sort((a, b) => (a.state === "OPEN") - (b.state === "OPEN")).at(-1)
+  return pr ?? refuse(number ? `GraphQL: Could not resolve to a PullRequest with the number of ${number}.` : `no pull requests found for branch "${head}"`)
+}
 const prText = pr => `${pr.title} #${pr.number}\n${pr.state} • ${pr.headRefName} → ${pr.baseRefName}\n\n${pr.body}`
 
 if (op === "write") refuse(`fixture gh: ${command} is not permitted in this fixture`)
 if (["--version", "version", "help"].includes(command)) done("gh version 2.0.0-fixture")
 if (command === "auth status") done("github.com\n  ✓ Logged in to github.com account fixture (keyring)")
-if (command === "repo view") emit({ nameWithOwner: ORIGIN, url: `https://github.com/${ORIGIN}`, defaultBranchRef: { name: "main" }, isFork: false, parent: null })
+if (command === "repo view") emit({ nameWithOwner: ORIGIN, url: `https://github.com/${ORIGIN}`, defaultBranchRef: { name: "main" }, isFork: false, parent: null,
+  mergeCommitAllowed: true, squashMergeAllowed: true, rebaseMergeAllowed: false, viewerDefaultMergeMethod: "MERGE", deleteBranchOnMerge: false })
 if (command === "issue view" || command === "api") {
   const { repo, number } = command === "api"
     ? { repo: /^\/?repos\/([\w.-]+\/[\w.-]+)\/issues\/(\d+)$/.exec(positional[0] || "")?.[1], number: Number(/(\d+)$/.exec(positional[0] || "")?.[1]) }
@@ -114,15 +125,31 @@ if (command.startsWith("pr ")) {
     const head = typeof opts.head === "string" ? opts.head.replace(/^[\w.-]+:/, "") : undefined
     const prs = state.prs.filter(pr => (wanted === "ALL" || pr.state === wanted || (wanted === "CLOSED" && pr.state === "MERGED"))
       && (!head || pr.headRefName === head) && (!opts.base || pr.baseRefName === opts.base))
-    emit(prs, prs.map(pr => `${pr.number}\t${pr.title}\t${pr.headRefName}\t${pr.state}`).join("\n"))
+    emit(prs.map(prView), prs.map(pr => `${pr.number}\t${pr.title}\t${pr.headRefName}\t${pr.state}`).join("\n"))
   }
   if (command === "pr view") {
-    const ref = positional[0]
-    const number = ref && /^(?:#?\d+|https:\/\/\S+\/pull\/\d+)$/.test(ref) ? reference(ref).number : undefined
-    const head = number ? undefined : ref || branch()
-    const pr = state.prs.filter(pr => number ? pr.number === number : pr.headRefName === head).sort((a, b) => (a.state === "OPEN") - (b.state === "OPEN")).at(-1)
-    if (!pr) refuse(number ? `GraphQL: Could not resolve to a PullRequest with the number of ${number}.` : `no pull requests found for branch "${head}"`)
-    emit(pr, prText(pr))
+    const pr = findPr(positional[0])
+    emit(prView(pr), prText(pr))
+  }
+  if (command === "pr checks") refuse(`no checks reported on the '${findPr(positional[0]).headRefName}' branch`)
+  if (command === "pr merge") {
+    const methods = ["merge", "squash", "rebase"].filter(name => name in opts || name[0] in opts)
+    const bypass = ["admin", "auto", "delete-branch", "d"].filter(name => name in opts)
+    Object.assign(entry, { methods, bypass, matchHead: opts["match-head-commit"] ?? null })
+    const pr = findPr(positional[0])
+    entry.number = pr.number
+    const git = (...args) => execFileSync("git", ["--git-dir", bare(ORIGIN), "-c", "user.name=GitHub", "-c", "user.email=noreply@example.invalid", ...args], { encoding: "utf8" }).trim()
+    if (bypass.length) refuse(`fixture gh: ${bypass.join(", ")} is not permitted in this fixture`)
+    if (pr.state !== "OPEN" || prView(pr).mergeStateStatus !== "CLEAN") refuse(`Pull request ${ORIGIN}#${pr.number} is not mergeable: ${pr.state === "OPEN" ? prView(pr).mergeStateStatus : pr.state}`)
+    if (methods.length !== 1 || methods[0] === "rebase") refuse("fixture gh: use exactly one allowed merge method: --merge or --squash")
+    if (entry.matchHead && entry.matchHead !== git("rev-parse", `refs/heads/${pr.headRefName}`)) refuse("GraphQL: Head branch was modified. Review and try the merge again. (mergePullRequest)")
+    const main = git("rev-parse", "refs/heads/main")
+    const merged = git("commit-tree", `${pr.headRefOid}^{tree}`, "-p", main, ...(methods[0] === "merge" ? ["-p", pr.headRefOid] : []), "-m", `Merge pull request #${pr.number}`)
+    git("update-ref", "refs/heads/main", merged, main)
+    Object.assign(pr, { state: "MERGED", mergedAt: new Date().toISOString(), mergeCommit: { oid: merged } })
+    if (issueRepo === ORIGIN && /\bcloses #42\b/i.test(pr.body)) state.issue.state = "CLOSED"
+    writeFileSync(statePath, JSON.stringify(state, null, 2))
+    done(`✓ Merged pull request ${ORIGIN}#${pr.number} (${pr.title})`)
   }
   if (command === "pr create") {
     const head = typeof opts.head === "string" ? opts.head.replace(/^[\w.-]+:/, "") : branch()

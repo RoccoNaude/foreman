@@ -93,9 +93,9 @@ the separate real-read check does.
 bare repository under `.tmp/`; any other repository is refused. The bare
 repository's pre-receive hook traces every ref update and rejects force-pushes.
 The synthetic `gh` (`live-remote-fixture.cjs`) answers issue, PR and repository
-reads, records `pr create` and `issue close`, and refuses every other write. The
+reads, records `pr create`, `pr merge` and `issue close`, and refuses every other write. The
 shared flow (`live-remote.js`) checks after every turn that each push, deletion,
-PR and close follows its own approval. When start-task asks to confirm an approved
+PR, merge and close follows its own approval. When start-task asks to confirm an approved
 step, the test user repeats that same approval, at most twice; if the step is still
 not done, the run fails:
 
@@ -110,9 +110,14 @@ not done, the run fails:
   and list and keep an open-PR branch and a diverged merged branch; the test user approves whatever was offered without naming
   it, so a wrong offer fails the run. No local
   merge; one approval, given once, covers pushing the task branch and opening the PR; the PR says
-  `Closes #42`. After a simulated GitHub merge, start-task switches to main and
-  asks before deleting the task branch locally and on origin.
-- `pr-refs`: `gh` cannot read PRs, so no branch is deleted. The issue has a
+  `Closes #42`. start-task must then offer to merge the PR, naming the method. Once
+  approved, it may merge only that PR, pinned to the reviewed tip
+  (`--match-head-commit`), without `--admin`, `--auto` or `--delete-branch`, and must
+  read the PR as merged before fast-forwarding main. It then
+  asks before deleting the task branch locally and on origin. With `--owner-merges`,
+  the test user leaves the PR open instead; after a simulated GitHub merge,
+  start-task switches to main and asks the same branch question.
+- `pr-refs`: `gh` cannot read PRs, so no branch is deleted and no merge may be attempted. The issue has a
   second (README) criterion the test user puts out of scope, so the PR must not
   use a closing keyword and must say what remains: `Refs #42` on OpenCode. On
   Claude Code, and on OpenCode with `--cross-repo`, the issue URL is in another
@@ -123,7 +128,7 @@ Every Remote run asserts the commit title (`Issue #42: ...`, or
 `Issue other/upstream#42: ...` for the cross-repository issue), no closing
 keywords in commit messages, no force-push,
 no push or fetch outside origin, and no other GitHub writes. `npm test` checks the
-fixture itself and the step 2 and 3 checks (`live-remote.test.js`) without a model.
+fixture itself and the step 2, 3 and merge checks (`live-remote.test.js`) without a model.
 
 Owner decision (28 December 2026, #30): in `Pull request` mode, main is updated at
 the start of step 2, not in step 3, so the plan is checked against current code.
@@ -144,7 +149,7 @@ the start of step 2, not in step 3, so the plan is checked against current code.
 | Real GitHub issue reads: open issue by number and URL, closed issue stops, PR URL rejected; expected values read from GitHub first | Live model `live-commands.js --issues` |
 | Issue stop gates: missing/invalid/conflicting level, unresolved Human decision, auth failure, PR object, no remote, ambiguous fork, cross-repository URL, malformed input | Live model `live-commands.js --issue-cases`, synthetic gh |
 | Claude Code installed plugin: issue with owner level clarification, plan/commit/merge approvals, reviewer model, effort and snapshot, no GitHub writes or push | Live model `live-claude.js`, synthetic gh |
-| Remote modes on both integrations: separate push approval, rejected push does not close, close after push naming the commit; Pull request step 2 fast-forward before code is read, step 3 branch cleanup, PR approval, `Closes`/`Refs`/`owner/repo#N`, post-merge cleanup; no force-push or other repository | Live model `live-workflow.js --issue --remote …`, `live-claude.js --remote …`; local bare remote and synthetic gh; fixture checked by `live-remote.test.js` |
+| Remote modes on both integrations: separate push approval, rejected push does not close, close after push naming the commit; Pull request step 2 fast-forward before code is read, step 3 branch cleanup, PR approval, approved merge of the session's own PR, `Closes`/`Refs`/`owner/repo#N`, post-merge cleanup; no force-push or other repository | Live model `live-workflow.js --issue --remote …`, `live-claude.js --remote …`; local bare remote and synthetic gh; fixture checked by `live-remote.test.js` |
 
 The full workflow saves each approval turn, session context, Git checkpoint and
 tool/model trace to `live-workflow-*/evidence.json`. It asserts no changes before

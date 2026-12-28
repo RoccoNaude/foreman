@@ -156,6 +156,10 @@ test("shared issue instructions cover input, access, model and remote-write boun
     "For an issue in another repository use `Issue owner/repo#42: <what changed>`",
     "Ask once for pushing the task branch and opening its PR together",
     "An explicit approval covers that step once: do not ask again before doing it. Ask again if it fails or what the owner approved changes. Every step still needs explicit approval",
+    "approval to open the PR does not cover it", "ask whether to merge it now or leave it for the owner to merge on GitHub",
+    "Merge only the PR opened in this session, in the checkout's own repository, and only if `gh` shows it open and mergeable with its head equal to the reviewed local tip",
+    "Never bypass branch protection, failing or pending checks, or required reviews; if it cannot be merged, say why and leave it open",
+    "After a merge the owner approved here, and only once `gh` shows it merged, fast-forward the main branch (that approval covers it). If the owner merged on GitHub, do not fast-forward without asking. Either way, once merged, ask whether to delete the task branch",
   ]) assert.ok(policy.includes(requirement), requirement)
   for (const path of ["../claude-code/agents/reviewer.md", "../.opencode/plugins/reviewer.md"]) {
     const reviewer = readFileSync(new URL(path, import.meta.url), "utf8")
@@ -227,6 +231,13 @@ test("push follows the Remote setting in both workflows and the settings templat
     "ask one question: delete it locally, delete it locally and on `origin`, or keep both",
     "Offer deletion on `origin` only on this checkout's repository and only if `git ls-remote origin refs/heads/<branch>` shows the PR's head commit",
     "If not yet merged, tell me to say when it is, then check again",
+    "Offer to merge it only if it is the PR opened in this session, in this checkout's repository, open, with `mergeable` `MERGEABLE` and `mergeStateStatus` `CLEAN` (read again while `UNKNOWN`), and its head equals the reviewed local tip",
+    "Ask one question: merge the PR now, or leave it for me to merge on GitHub",
+    "Name the merge method (the repository's default if allowed, else one it allows)",
+    "Once I approve, repeat those checks, then run `gh pr merge <number> --repo <owner/repo> --<method> --match-head-commit <reviewed tip>`",
+    "Never use `--admin`, `--auto` or `--delete-branch`; never bypass branch protection, failing or pending checks, or required reviews",
+    "If the PR cannot be merged, say why and leave it open",
+    "After a merge I approved here, and only once `gh` shows it merged, switch to the main branch and fast-forward it from its remote (never rebase or force), before the branch question. If I merged on GitHub, do not fast-forward without asking",
     "If `gh` shows the PR merged in this session and its head equals the local tip, switch to the main branch and ask step 3's branch question",
     "Ask every approval (plan, commit, merge, push or PR, GitHub writes, branch deletion) with",
     "An explicit approval covers that step once: do not ask again before doing it. Ask again if it fails or what I approved changes. Every step still needs my explicit approval",
@@ -245,7 +256,7 @@ test("push follows the Remote setting in both workflows and the settings templat
     .includes("asked with the tool's interactive question where it exists, else in text"))
   const settings = readFileSync(new URL("../shared/templates/settings.md", import.meta.url), "utf8").replace(/\s+/g, " ")
   for (const requirement of ["**Remote:** `None`", "`Push main after merge`", "`Pull request`", "Missing or unrecognised: `None`",
-    "delete the merged branch locally, also on `origin`, or keep it"])
+    "ask whether to merge the PR now or leave it for you to merge on GitHub", "delete the merged branch locally, also on `origin`, or keep it"])
     assert.ok(settings.includes(requirement), requirement)
 })
 
