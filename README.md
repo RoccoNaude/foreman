@@ -4,8 +4,8 @@
 
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757.svg)](https://claude.com/claude-code)
-![Claude Code version](https://img.shields.io/badge/Claude_Code-0.6.2-lightgrey.svg)
-![OpenCode package version](https://img.shields.io/badge/OpenCode-0.5.2-lightgrey.svg)
+![Claude Code version](https://img.shields.io/badge/Claude_Code-0.6.3-lightgrey.svg)
+![OpenCode package version](https://img.shields.io/badge/OpenCode-0.5.3-lightgrey.svg)
 
 foreman is a small, opinionated workflow for building software with AI
 coding agents. Like a foreman on site, it gives each job to a worker of
@@ -173,7 +173,7 @@ flowchart TB
 | Step | What happens |
 |---|---|
 | 1. Model check | Reads only the task's level. Stops if the session model is below it, not placed in the table, or on trial for another task. |
-| 2. Check and plan | Confirms the task still applies, then proposes the change, the files and the guarding test. |
+| 2. Check and plan | With `Pull request`, first asks to update the main branch from its remote, so the plan uses current code. Confirms the task still applies, then proposes the change, the files and the guarding test. |
 | 3. Branch | `<id>-<short-name>` from a clean main branch. With `Pull request`, offers to delete branches whose PRs merged, locally or also on `origin`. |
 | 4. Implement | The smallest complete change, plus its test. |
 | 5. Verify | Runs the project's checks (tests, lint, types) and fixes what fails. |

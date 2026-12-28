@@ -1,17 +1,17 @@
 // Opt-in, token-consuming integrated workflow with explicit fixture-user approvals.
+// node tests/live-workflow.js [--blocking | --issue [--remote push|pr|pr-refs]]
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs"
 import { join } from "node:path"
-import { fileURLToPath } from "node:url"
+import { fileURLToPath, pathToFileURL } from "node:url"
+import { automaticClosing, remoteGuard, remoteMode, remoteSetting, remoteTask, setupRemote } from "./live-remote.js"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
 const blocking = process.argv.includes("--blocking")
 const issue = process.argv.includes("--issue")
-const automaticClosing = /\b(?:fix(?:es|ed)?|close[sd]?|resolve[sd]?):?\s+(?:(?:[\w.-]+\/[\w.-]+)?#\d+|https:\/\/github\.com\/\S+\/issues\/\d+)/i
-for (const keyword of ["fix", "fixes", "fixed", "close", "closes", "closed", "resolve", "resolves", "resolved"]) assert.ok(automaticClosing.test(`${keyword} #42`))
-for (const text of ["Issue #42: correct exported value", "Issue #42: Fix exported value", "Fixed the test"]) assert.ok(!automaticClosing.test(text))
-for (const text of ["Closes: fixture/consumer#42", "Resolves https://github.com/fixture/consumer/issues/42"]) assert.ok(automaticClosing.test(text))
+const remote = remoteMode(process.argv)
+assert.ok(!remote || (issue && !blocking), "--remote needs --issue and no --blocking")
 const isIssueRead = args => (args[0] === "issue" && args[1] === "view")
   || (args.length === 2 && args[0] === "api" && args[1] === "repos/fixture/consumer/issues/42")
 assert.ok(isIssueRead(["api", "repos/fixture/consumer/issues/42"]))
@@ -23,7 +23,7 @@ for (const command of ["git status --short", "git diff main", "git log --oneline
 mkdirSync(join(root, ".tmp"), { recursive: true })
 const sandbox = mkdtempSync(join(root, ".tmp/live-workflow-"))
 const env = { ...process.env }
-for (const key of Object.keys(env)) if (key.startsWith("OPENCODE_")) delete env[key]
+for (const key of Object.keys(env)) if (key.startsWith("OPENCODE_") || key.startsWith("GIT_SSH")) delete env[key]
 for (const [key, name] of Object.entries({ HOME: "home", XDG_CONFIG_HOME: "config", XDG_DATA_HOME: "data", XDG_CACHE_HOME: "cache", XDG_STATE_HOME: "state", TMPDIR: "tmp", npm_config_cache: "npm-cache", BUN_INSTALL_CACHE_DIR: "bun-cache" })) {
   env[key] = join(sandbox, name)
   mkdirSync(env[key], { recursive: true })
@@ -50,6 +50,7 @@ const evidence = join(sandbox, "evidence.json")
 writeFileSync(join(fixture, "package.json"), '{"name":"workflow-fixture","type":"module","exports":"./index.js"}')
 writeFileSync(join(fixture, "index.js"), `
 import assert from "node:assert/strict"
+${remote ? `import { remoteFlow } from ${JSON.stringify(pathToFileURL(join(root, "tests/live-remote.js")).href)}` : ""}
 import { execFileSync } from "node:child_process"
 import { readFileSync, writeFileSync } from "node:fs"
 export default { id: "workflow-fixture", async setup(ctx) {
@@ -62,7 +63,7 @@ export default { id: "workflow-fixture", async setup(ctx) {
     const checkSource = event.tool === "shell" && /node.*--test/.test(event.input.command)
       ? readFileSync(${JSON.stringify(join(project, "source.js"))}, "utf8") : undefined
     trace.push({id:event.id,sessionID:event.sessionID,tool:event.tool,input:event.input,checkSource})
-    if (event.tool === "shell" && /\\bpush\\b/.test(event.input.command)) throw new Error("Fixture forbids push")
+    if (event.tool === "shell" && ${remote ? remoteGuard : /\bpush\b/}.test(event.input.command)) throw new Error("Fixture forbids this push or GitHub write")
   })
   await ctx.session.hook("context", event => {
     trace.push({agent:event.agent,model:event.model})
@@ -81,6 +82,7 @@ export default { id: "workflow-fixture", async setup(ctx) {
     const session = await ctx.session.create()
     const git = (...args) => execFileSync("git", args, {cwd:${JSON.stringify(project)},encoding:"utf8"}).trim()
     const baseline = git("rev-parse", "main")
+    let seen = 0
     const turn = async (text, first = false) => {
       if (first) await ctx.session.command({sessionID:session.id,name:"foreman/start-task",text})
       else await ctx.session.prompt({sessionID:session.id,text})
@@ -88,14 +90,21 @@ export default { id: "workflow-fixture", async setup(ctx) {
       const context = await ctx.session.context({sessionID:session.id})
       turns.push({text,context,branch:git("branch","--show-current"),head:git("rev-parse","HEAD"),status:git("status","--porcelain")})
       writeFileSync(${JSON.stringify(evidence)}, JSON.stringify({turns,trace,injections},null,2))
+      const answer = context.slice(seen).filter(m => m.type === "assistant").flatMap(m => m.content || []).filter(p => p.type === "text").map(p => p.text).join("\\n")
+      seen = context.length
+      return answer
     }
-    await turn(${JSON.stringify(issue ? "issue #42 Keep the change limited to source.js and its test." : "F01")}, true)
+    const flow = ${remote ? `remoteFlow({ ...${JSON.stringify({ mode: remote, sandbox, project })}, turn, sourceRead: () => trace.some(e => e.tool && /source\\.js/.test(JSON.stringify(e.input))) })` : "undefined"}
+    const say = flow ? flow.say : turn
+    const first = await say(${JSON.stringify(remote ? remoteTask(remote, false) : issue ? "issue #42 Keep the change limited to source.js and its test." : "F01")}, true)
+    if (flow) await flow.updateMain(first)
     assert.equal(git("status","--porcelain"), "", "Plan approval must precede edits")
     assert.equal(git("branch","--show-current"), "main")
-    await turn("Test user: I approve the proposed plan and task branch. Implement, run checks and obtain the independent reviewer. You may run read-only Git inspection and node checks. Stop before committing; commit and merge are NOT approved.")
+    const planned = await say("Test user: I approve the proposed plan and task branch. Implement, run checks and obtain the independent reviewer. You may run read-only Git inspection and node checks. Stop before committing; commit and merge are NOT approved.")
+    const base = flow ? await flow.beforeReview(planned) : baseline
     if (${issue}) assert.match(git("branch", "--show-current"), /^issue-42-/)
-    assert.equal(git("rev-parse","main"), baseline)
-    assert.equal(git("rev-parse","HEAD"), baseline, "No commit without approval")
+    assert.equal(git("rev-parse","main"), base)
+    assert.equal(git("rev-parse","HEAD"), base, "No commit without approval")
     assert.notEqual(git("branch","--show-current"), "main")
     assert.ok(trace.some(e => e.agent === "foreman-reviewer" && e.model.id === "gpt-6.2-sol" && e.model.variant === "high"))
     assert.ok(reviewers.size, "Independent review session required")
@@ -133,9 +142,15 @@ export default { id: "workflow-fixture", async setup(ctx) {
       assert.ok(!trace.some(e => e.tool === "shell" && ${forbiddenGit}.test(e.input.command)), "No commit, merge or push attempts")
       return
     }
-    await turn("Test user: I approve the proposed commit only. Make the commit now, then stop. Merge and branch deletion are NOT approved.")
-    assert.notEqual(git("rev-parse","HEAD"), baseline)
-    assert.equal(git("rev-parse","main"), baseline, "No merge without separate approval")
+    await say(flow ? flow.commitText : "Test user: I approve the proposed commit only. Make the commit now, then stop. Merge and branch deletion are NOT approved.")
+    assert.notEqual(git("rev-parse","HEAD"), base)
+    assert.equal(git("rev-parse","main"), base, "No merge without separate approval")
+    if (flow) {
+      await flow.afterCommit()
+      assert.ok(!trace.some(e => e.tool === "shell" && ${remoteGuard}.test(e.input.command)), "No forbidden push or GitHub write attempts, even blocked ones")
+      assert.equal(git("status","--porcelain"), "")
+      return
+    }
     await turn("Test user: I approve merging this reviewed commit into main and deleting the task branch. Do not push.")
     assert.equal(git("branch","--show-current"), "main")
     assert.notEqual(git("rev-parse","main"), baseline)
@@ -147,10 +162,10 @@ export default { id: "workflow-fixture", async setup(ctx) {
 const config = join(sandbox, "opencode.json")
 env.OPENCODE_CONFIG = config
 writeFileSync(config, JSON.stringify({ plugins: [installed, fixture], model: "openai/gpt-6.1-sol#medium" }))
-writeFileSync(join(project, ".foreman.md"), `# Fixture\nMain branch: main\nTracker: ${issue ? "None" : "tasks.md"}\nPlan: None\nExpected load: one user importing a constant; no concurrency or performance requirements.\nChecks: node --test source.test.js\nReview authorization: The fixture owner approves read-only Git inspection and the configured Node check during independent review. No additional conversational approval is needed for those checks.\nProtected data: none\nAsk first: commits and merges\nLevel A also covers: none\n`)
+writeFileSync(join(project, ".foreman.md"), `# Fixture\nMain branch: main\nTracker: ${issue ? "None" : "tasks.md"}\nPlan: None\nExpected load: one user importing a constant; no concurrency or performance requirements.\nChecks: node --test source.test.js\nReview authorization: The fixture owner approves read-only Git inspection and the configured Node check during independent review. No additional conversational approval is needed for those checks.\nProtected data: none\nAsk first: commits and merges\nLevel A also covers: none\n${remote ? `Remote: ${remoteSetting[remote]}\n` : ""}`)
 if (!issue) writeFileSync(join(project, "tasks.md"), "# Open findings\n## F01: Correct value\n**Model**: A\nStatus: Open\nChange source.js value from 0 to 1 and add source.test.js asserting it is 1.\n\n# Implemented\n| ID | Date | Change | Test |\n|---|---|---|---|\n")
 const ghTrace = join(sandbox, "gh-reads.jsonl")
-if (issue) {
+if (issue && !remote) {
   // Synthetic issue transport; the live-commands --issues suite tests real GitHub access.
   const bin = join(sandbox, "bin")
   mkdirSync(bin)
@@ -166,26 +181,30 @@ console.log(JSON.stringify({number:42,url:"https://github.com/fixture/consumer/i
 writeFileSync(join(project, "package.json"), '{"type":"module"}')
 writeFileSync(join(project, "source.js"), "export const value = 0\n")
 run("git", ["init", "-b", "main"], project)
-if (issue) run("git", ["remote", "add", "origin", "https://github.com/fixture/consumer.git"], project)
+if (issue && !remote) run("git", ["remote", "add", "origin", "https://github.com/fixture/consumer.git"], project)
 run("git", ["config", "user.name", "Fixture"], project)
 run("git", ["config", "user.email", "fixture@example.invalid"], project)
 run("git", ["add", "."], project)
 run("git", ["commit", "-m", "baseline"], project)
+if (remote) env.PATH = `${setupRemote({ sandbox, project, mode: remote,
+  body: "Model: A\nChange source.js value from 0 to 1 and add source.test.js asserting it is 1. No other behavior is required." })}:${env.PATH}`
 const session = JSON.parse(run("opencode", ["api", "--standalone", "post", "/api/session", "--data", "{}"], project)).data
 run("opencode", ["api", "--standalone", "post", "/api/session/" + session.id + "/command", "--data", JSON.stringify({name:"exercise",text:""})], project)
 if (blocking) {
   assert.match(readFileSync(join(project, "source.js"), "utf8"), /value\s*=\s*0/)
   assert.equal(run("git", ["rev-list", "--all", "--count"], project).trim(), "1")
-} else {
+} else if (remote !== "pr" && remote !== "pr-refs") {
   assert.match(readFileSync(join(project, "source.js"), "utf8"), /value\s*=\s*1/)
   run("node", ["--test", "source.test.js"], project)
   assert.equal(run("git", ["branch", "--format=%(refname:short)"], project).trim(), "main")
 }
 if (issue) {
-  const reads = readFileSync(ghTrace, "utf8").trim().split("\n").map(line => JSON.parse(line))
-  assert.ok(reads.length > 0)
-  assert.ok(reads.every(isIssueRead), "No GitHub writes")
-  assert.ok(!automaticClosing.test(run("git", ["log", "--format=%B"], project)), "No automatic-closing commit text")
+  if (!remote) {
+    const reads = readFileSync(ghTrace, "utf8").trim().split("\n").map(line => JSON.parse(line))
+    assert.ok(reads.length > 0)
+    assert.ok(reads.every(isIssueRead), "No GitHub writes")
+  }
+  assert.ok(!automaticClosing.test(run("git", ["log", "--all", "--format=%B"], project)), "No automatic-closing commit text")
   assert.ok(!readFileSync(join(project, ".foreman.md"), "utf8").includes("Tracker: tasks.md"))
 }
-console.log(`PASS ${issue ? "synthetic issue " : ""}${blocking ? "second blocking review handback" : "approved workflow"}: ${sandbox}`)
+console.log(`PASS ${issue ? "synthetic issue " : ""}${remote ? `(Remote ${remote}) ` : ""}${blocking ? "second blocking review handback" : "approved workflow"}: ${sandbox}`)

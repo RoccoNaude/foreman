@@ -42,19 +42,23 @@ branch deletion) with the `question` tool; if it is unavailable, in text.
      ask me to select a qualifying model and resume.
    - If the table's "Last checked" date is over 31 days old, say so in
      one line and carry on.
-2. **Check and plan.** Read the code the task names (search by function
-   name; line numbers drift) and check the task still holds. For a
-   finding that no longer holds, stop and propose marking it
+2. **Check and plan.** With **Remote** `Pull request`, update the main
+   branch before reading any code: `git status` must be clean, else stop;
+   if on another branch, switch to the main branch; then ask before
+   fetching and fast-forwarding the main branch from its remote (never
+   rebase or force). If I decline, carry on and say in the plan that the
+   main branch may be out of date; if the update fails, stop. If it
+   changed `.foreman.md` or the task's entry, reread them and repeat
+   step 1's model check. Then read the code the task names (search by
+   function name; line numbers drift) and check the task still holds.
+   For a finding that no longer holds, stop and propose marking it
    `No longer applies`. Then, in a few lines: what you will change,
    which files, the test that will guard it, and anything unclear. If
    the settings' **Impact to state** applies, state it. Ask me to
    approve before writing code.
 3. **Branch.** `git status` must be clean on the settings' main branch.
-   With **Remote** `Pull request`, if the tree is clean but on another
-   branch, switch to the main branch; then ask before fetching and
-   fast-forwarding the main branch from its remote (never rebase or
-   force). Then read with `gh` the PR of each local task branch; for
-   one whose PR is merged and whose tip equals the PR's head commit,
+   With **Remote** `Pull request`, read with `gh` the PR of each local
+   task branch; for one whose PR is merged and whose tip equals the PR's head commit,
    ask one question: delete it locally, delete it locally and on
    `origin`, or keep both. List the rest, or all of them if `gh` cannot
    read them; never delete those, nor the main branch. Offer deletion on

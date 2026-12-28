@@ -216,6 +216,13 @@ test("push follows the Remote setting in both workflows and the settings templat
     "If `gh` shows the PR merged in this session and its head equals the local tip, switch to the main branch and ask step 3's branch question",
     "Ask every approval (plan, commit, merge, push or PR, GitHub writes, branch deletion) with",
   ]) assert.ok(text.includes(requirement), requirement)
+  for (const text of [claude, prompts[0].text]) {
+    const plan = text.slice(text.indexOf("2. **Check and plan.**"), text.indexOf("3. **Branch.**")).replace(/\s+/g, " ")
+    const order = ["update the main branch before reading any code", "`git status` must be clean, else stop", "switch to the main branch",
+      "ask before fetching and fast-forwarding the main branch from its remote (never rebase or force)", "If I decline, carry on and say in the plan",
+      "if the update fails, stop", "repeat step 1's model check", "Then read the code the task names"].map(part => plan.indexOf(part))
+    assert.ok(order.every((at, i) => at > (order[i - 1] ?? -1)), `Step 2 updates main before reading code: ${order}`)
+  }
   assert.match(claude, /with AskUserQuestion; if it is unavailable, in text/)
   assert.match(prompts[0].text, /with the `question` tool; if it is unavailable, in text/)
   assert.ok(readFileSync(new URL("../shared/github-issues.md", import.meta.url), "utf8").replace(/\s+/g, " ")

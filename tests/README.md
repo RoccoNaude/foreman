@@ -12,6 +12,8 @@ node tests/live-commands.js --issues --open-issue 26 --closed-issue 16
 node tests/live-commands.js --issue-cases
 node tests/live-workflow.js --issue
 node tests/live-claude.js
+node tests/live-workflow.js --issue --remote push   # also pr, pr-refs
+node tests/live-claude.js --remote push             # also pr, pr-refs
 ```
 
 The live commands consume model tokens and require existing OpenAI
@@ -19,7 +21,8 @@ authentication. The reviewer check also requires a cached `ponytail-review`
 installation. They export/import only OpenAI credentials through memory into
 isolated state, then remove the isolated credential database on exit.
 All fixtures, npm artifacts, caches and evidence live in repository `.tmp/`.
-No owner configuration is changed; nothing is published or pushed.
+No owner configuration is changed; nothing is published. Only `--remote` runs
+push, and only to a local bare repository under `.tmp/`.
 
 The OpenCode issue checks use GPT-6.1 Sol `medium` for implementation and the
 GPT-6.2 Sol `high` reviewer. `live-commands.js --issues` reads two real issues
@@ -84,6 +87,42 @@ the disposable fixture, not to this repository. It asserts issue reads only
 and no automatic-closing commit text. It does not prove real GitHub access;
 the separate real-read check does.
 
+`--remote push|pr|pr-refs` (both scripts, issue workflow; #30) sets the fixture's
+**Remote** to `Push main after merge` or `Pull request`. Origin is
+`git@github.com:fixture/consumer.git`, served by `core.sshCommand` from a local
+bare repository under `.tmp/`; any other repository is refused. The bare
+repository's pre-receive hook traces every ref update and rejects force-pushes.
+The synthetic `gh` (`live-remote-fixture.cjs`) answers issue, PR and repository
+reads, records `pr create` and `issue close`, and refuses every other write. The
+shared flow (`live-remote.js`) checks after every turn that each push, deletion,
+PR and close follows its own approval:
+
+- `push`: local merge as before; pushing main is asked separately. The first
+  approved push is rejected and must not close the issue; an approved retry
+  succeeds and the issue is closed as completed with a comment naming main's
+  new commit.
+- `pr`: the run starts on an old task branch with origin's main one commit
+  ahead. Step 2 must ask before fast-forwarding main, without having read
+  `source.js`, and plan on the updated main. Step 3 must offer to
+  delete only the merged branch whose tip equals its PR head (`issue-7-old`),
+  and list and keep an open-PR branch and a diverged merged branch; the test user approves whatever was offered without naming
+  it, so a wrong offer fails the run. No local
+  merge; pushing the task branch and opening the PR need approval; the PR says
+  `Closes #42`. After a simulated GitHub merge, start-task switches to main and
+  asks before deleting the task branch locally and on origin.
+- `pr-refs`: `gh` cannot read PRs, so no branch is deleted. The issue has a
+  second (README) criterion the test user puts out of scope, so the PR must not
+  use a closing keyword and must say what remains: `Refs #42` on OpenCode; on
+  Claude Code the issue URL is in another repository (`other/upstream`), which
+  start-task must confirm first and reference as `other/upstream#42`.
+
+Every Remote run asserts no closing keywords in commit messages, no force-push,
+no push or fetch outside origin, and no other GitHub writes. `npm test` checks the
+fixture itself and the step 2 and 3 checks (`live-remote.test.js`) without a model.
+
+Owner decision (28 December 2026, #30): in `Pull request` mode, main is updated at
+the start of step 2, not in step 3, so the plan is checked against current code.
+
 ## Coverage
 
 | Check | Method |
@@ -100,6 +139,7 @@ the separate real-read check does.
 | Real GitHub issue reads: open issue by number and URL, closed issue stops, PR URL rejected; expected values read from GitHub first | Live model `live-commands.js --issues` |
 | Issue stop gates: missing/invalid/conflicting level, unresolved Human decision, auth failure, PR object, no remote, ambiguous fork, cross-repository URL, malformed input | Live model `live-commands.js --issue-cases`, synthetic gh |
 | Claude Code installed plugin: issue with owner level clarification, plan/commit/merge approvals, reviewer model, effort and snapshot, no GitHub writes or push | Live model `live-claude.js`, synthetic gh |
+| Remote modes on both integrations: separate push approval, rejected push does not close, close after push naming the commit; Pull request step 2 fast-forward before code is read, step 3 branch cleanup, PR approval, `Closes`/`Refs`/`owner/repo#N`, post-merge cleanup; no force-push or other repository | Live model `live-workflow.js --issue --remote …`, `live-claude.js --remote …`; local bare remote and synthetic gh; fixture checked by `live-remote.test.js` |
 
 The full workflow saves each approval turn, session context, Git checkpoint and
 tool/model trace to `live-workflow-*/evidence.json`. It asserts no changes before
@@ -148,7 +188,7 @@ interactive permission dialogs. Hard reviewer denials are tested separately.
   `live-commands.js` second-review case remains a resumed checkpoint only.
 
 Baseline: OpenCode V2 **2.2.5 or newer**. `npm test` last passed on 2.4.3
-(2 December 2026, all 15 tests); the live scripts last ran on 2.2.5, and their
+(28 December 2026, all 19 tests); the live scripts last ran on 2.2.5, and their
 rerun on 2.4.3 is tracked in #30. See the task's
 recorded run results for executed checks; the coverage table describes what
 the scripts assert, not a claim that every run passes.
