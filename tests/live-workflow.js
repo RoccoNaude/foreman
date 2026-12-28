@@ -63,6 +63,7 @@ import { execFileSync } from "node:child_process"
 import { readFileSync, writeFileSync } from "node:fs"
 export default { id: "workflow-fixture", async setup(ctx) {
   const trace = [], turns = [], reviewers = new Set(), injections = []
+  const dispatches = () => trace.filter(e => e.tool === "subagent").length
   const save = () => writeFileSync(${JSON.stringify(evidence)}, JSON.stringify({turns,trace,injections},null,2))
   // Runtime tool consent is fixture-only; conversational approvals are tested separately.
   await ctx.permission.hook("evaluate", event => {
@@ -76,9 +77,10 @@ export default { id: "workflow-fixture", async setup(ctx) {
   })
   await ctx.session.hook("context", event => {
     trace.push({agent:event.agent,model:event.model})
-    if (event.agent === "foreman-reviewer" && !reviewers.has(event.sessionID)) {
+    if (event.agent === "foreman-reviewer") {
       reviewers.add(event.sessionID)
-      if (${blocking}) {
+      // Per dispatch, not per session: the second review may resume the first reviewer's session.
+      if (${blocking} && injections.length < dispatches()) {
         const source = ${JSON.stringify(join(project, "source.js"))}
         const before = readFileSync(source, "utf8")
         injections.push({sessionID:event.sessionID,before,toolIndex:trace.length})
@@ -123,8 +125,13 @@ export default { id: "workflow-fixture", async setup(ctx) {
       const reviewed = await ctx.session.get({sessionID})
       assert.notEqual(reviewed.outcome, "failed", "Independent review must not fail")
       const context = await ctx.session.context({sessionID})
+      // A resumed session holds several reviews, each starting at a user message; check each on its own.
+      const starts = context.flatMap((m, i) => m.type === "user" ? [i] : [])
+      assert.ok(starts.length, "Reviewer session must hold a review request")
+      starts.forEach((start, i) => reviews.push({sessionID,context:context.slice(start, starts[i + 1])}))
+    }
+    for (const {context} of reviews) {
       const text = context.filter(m => m.type === "assistant").flatMap(m => m.content || []).filter(p => p.type === "text").map(p => p.text).join("\\n")
-      reviews.push({sessionID,context})
       assert.match(text, ${blocking ? '/Merge: no/' : '/Merge: yes/'}, "Independent review must return the expected verdict")
       assert.doesNotMatch(text, ${blocking ? '/Merge: yes/' : '/Merge: no/'})
       if (${blocking}) {
@@ -137,8 +144,9 @@ export default { id: "workflow-fixture", async setup(ctx) {
     }
     writeFileSync(${JSON.stringify(evidence)}, JSON.stringify({turns,trace,injections,reviews},null,2))
     if (${blocking}) {
-      assert.equal(reviewers.size, 2, "Exactly two actual independent review sessions required")
-      assert.equal(trace.filter(e => e.tool === "subagent").length, 2, "No third review or delegation")
+      assert.equal(dispatches(), 2, "Exactly two reviews, no third review or delegation")
+      assert.equal(injections.length, 2, "Both reviews must start on a real defect")
+      assert.equal(reviews.length, 2, "Both reviews must be checked, also in one resumed session")
       for (const injection of injections) assert.match(injection.before, /value\\s*=\\s*1/, "Implementation must fix the defect before each review")
       const between = trace.slice(injections[0].toolIndex, injections[1].toolIndex)
       const parts = turns.at(-1).context.filter(m => m.type === "assistant").flatMap(m => m.content || [])

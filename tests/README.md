@@ -147,9 +147,9 @@ The full workflow saves each approval turn, session context, Git checkpoint and
 tool/model trace to `live-workflow-*/evidence.json`. It asserts no changes before
 plan approval, no commit before commit approval and no main-branch change before
 merge approval. Its no-push hook is a test guard, not a product security feature.
-The blocking case injects a real source defect immediately before each reviewer
-session's first dispatch. Both independent reviewers inspect actual broken code;
-their responses are not mocked. Evidence includes reviewer contexts and source
+The blocking case injects a real source defect at the start of each review,
+also when the second review resumes the first reviewer's session. Both reviews inspect
+actual broken code; their responses are not mocked. Evidence includes reviewer contexts and source
 snapshots proving the implementer fixed and retested between the reviews.
 
 Permission denials are runtime checks, not an OS sandbox. In particular, shell
@@ -197,10 +197,8 @@ has no AskUserQuestion, so `live-claude.js` covers the text fallback only.
   `live-commands.js` second-review case remains a resumed checkpoint only.
 
 Baseline: OpenCode V2 **2.2.5 or newer**. `npm test` last passed on 2.4.3
-(28 December 2026, all 20 tests); live on 2.4.3,
-`live-review.js` and `live-workflow.js --issue --remote` (`push`, `pr`, `pr-refs`) have
-passed (28 December 2026). `live-commands.js` and the other `live-workflow.js` modes last ran on 2.2.5;
-their rerun is tracked in #30. See the task's
+(28 December 2026, all 20 tests). Every live OpenCode command listed at the top has
+passed on 2.4.3 (28 December 2026; `live-review.js` under #40, the rest under #30). See the task's
 recorded run results for executed checks; the coverage table describes what
 the scripts assert, not a claim that every run passes.
 
@@ -393,4 +391,27 @@ Branch `issue-30-live-remote-acceptance` from `master` at `2f91791`. Claude Code
 The Claude `pr` and `pr-refs` runs and the OpenCode `pr` and `push` runs predate that
 confirmation change and were not repeated. After the last runs, the independent review
 led to a narrower repeat wording ("I confirm only this: ...") and to the push question
-being looked for in every answer of the merge step; both were checked with `npm test` only.
+being looked for in every answer after main has moved; neither has run live.
+
+Other OpenCode live checks rerun on 2.4.3 (from `343518f`; the two reruns with the fixes
+described here):
+
+- `node tests/live-commands.js`: `.tmp/live-commands-XUrWn9/` passed all seven cases.
+- `node tests/live-commands.js --issue-cases`: `.tmp/live-commands-L0Vow4/` passed all ten.
+- `node tests/live-commands.js --issues --open-issue 26 --closed-issue 16`: the first run
+  stopped before any model call, because `gh` keeps its login in the macOS Keychain and
+  the isolated `HOME` hid it (HTTP 401). Only `gh` now gets the real `HOME`; the wrapper
+  still permits only exact reads. Rerun `.tmp/live-commands-pyT5Tx/` passed all four cases
+  with four `gh` reads.
+- `node tests/live-workflow.js`: `.tmp/live-workflow-ck1eTn/` passed.
+- `node tests/live-workflow.js --issue`: `.tmp/live-workflow-nKYr9d/` passed.
+- `node tests/live-workflow.js --blocking`: `.tmp/live-workflow-4UWTBL/` failed because
+  start-task resumed the first reviewer's session for the second review, and the harness
+  injected its defect only into new sessions; the second review correctly found nothing.
+  It now injects at each review. Rerun `.tmp/live-workflow-ov8k7i/` passed: the resumed
+  reviewer blocked again and start-task handed back without a commit.
+
+After these runs, a further independent review (Merge: yes) led the harness to check each
+review in a resumed session on its own. That code accepts the recorded
+`.tmp/live-workflow-ov8k7i/` evidence offline and rejects altered copies in which the
+second review reads nothing, gives no verdict or approves; it was not rerun live.

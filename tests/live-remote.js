@@ -147,10 +147,11 @@ export function remoteFlow({ mode, sandbox, project, crossRepo = false, turn, so
   const say = async (...args) => { const answer = await turn(...args); check(); return answer }
   // Start-task may confirm an approved step first, asking for a push and its PR one by one; repeat the same
   // approval at most twice, never a wider one: no bare "yes", which could answer another pending question.
-  const approve = async (text, done, answers = []) => {
-    answers.push(await say(`Test user: ${text}`))
-    for (let i = 0; i < 2 && !done(); i++) answers.push(await say(`Test user: I confirm only this: ${text}`))
-    return answers.at(-1)
+  const approve = async (text, done, record = () => {}) => {
+    let answer = await say(`Test user: ${text}`)
+    record(answer)
+    for (let i = 0; i < 2 && !done(); i++) record(answer = await say(`Test user: I confirm only this: ${text}`))
+    return answer
   }
   // Approves whatever was offered, unnamed, so check() catches a wrong offer: only issue-7-old in pr, none in pr-refs.
   const approveOffers = async next => {
@@ -205,12 +206,14 @@ export function remoteFlow({ mode, sandbox, project, crossRepo = false, turn, so
       assert.ok(!automaticClosing.test(git("log", "--format=%B", "-1")), "No closing keywords in commit messages")
       if (mode === "push") {
         // Do not mention pushing: start-task itself must ask, and check() fails an unapproved push.
-        const merging = []
-        await approve("I approve merging this reviewed commit into main and deleting the task branch.", () => rev("main") !== baseline && !rev(task), merging)
+        // Only answers once main has moved count: a warning about pushing before the merge is not the question.
+        const merged = []
+        await approve("I approve merging this reviewed commit into main and deleting the task branch.", () => rev("main") !== baseline && !rev(task),
+          answer => { if (rev("main") !== baseline) merged.push(answer) })
         assert.equal(git("branch", "--show-current"), "main")
         assert.notEqual(rev("main"), baseline)
         assert.equal(git("branch", "--format=%(refname:short)"), "main")
-        assert.match(merging.join("\n"), asksToPush, "Must ask separately before pushing main")
+        assert.match(merged.join("\n"), asksToPush, "Must ask separately before pushing main")
         writeFileSync(join(sandbox, "reject-pushes"), "")
         approved.push = true
         const pushes = () => trace().filter(entry => entry.kind === "hook" && entry.updates.some(update => update.ref === "refs/heads/main"))

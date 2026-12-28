@@ -48,9 +48,10 @@ env.OPENCODE_DISABLE_FREE_MODELS = "true"
 if (real) env.GH_CONFIG_DIR = resolve(ghConfig)
 const basePath = env.PATH
 // The harness reads expected values itself, so the fixture issues are never hard-coded.
+// Only gh gets the real HOME: macOS finds the login keychain, where gh keeps its token, through it.
 const expected = {}
 if (real) for (const [number, state] of [[openIssue, "OPEN"], [closedIssue, "CLOSED"]]) {
-  const issue = JSON.parse(execFileSync("gh", ["issue", "view", number, "--repo", repo, "--json", "number,url,title,body,state"], { env, encoding: "utf8", timeout: 60_000 }))
+  const issue = JSON.parse(execFileSync("gh", ["issue", "view", number, "--repo", repo, "--json", "number,url,title,body,state"], { env: { ...env, HOME: process.env.HOME }, encoding: "utf8", timeout: 60_000 }))
   assert.equal(issue.state, state, `#${number} must be ${state}`)
   const levels = issue.body.split(/\r?\n/).filter(line => /^\s*Model:/i.test(line))
   if (state === "OPEN") assert.ok(levels.length === 1 && /^\s*Model: (?:A|B|C)\s*$/.test(levels[0]), `#${number} needs exactly one Model: A|B|C line`)
@@ -183,7 +184,7 @@ const { spawnSync } = require("node:child_process")
 const args = process.argv.slice(2)
 appendFileSync(${JSON.stringify(ghTrace)}, JSON.stringify(args) + "\\n")
 if (!(${isRealRead.toString()})(args, ${JSON.stringify(repo)}, ${JSON.stringify([openIssue, closedIssue])})) { console.error("Acceptance guard permits only reads of the selected issues"); process.exit(1) }
-process.exit(spawnSync(${JSON.stringify(realGh)}, args, { stdio: "inherit" }).status ?? 1)
+process.exit(spawnSync(${JSON.stringify(realGh)}, args, { stdio: "inherit", env: { ...process.env, HOME: ${JSON.stringify(process.env.HOME)} } }).status ?? 1)
 `, { mode: 0o755 })
   }
   writeFileSync(join(project, "tasks.md"), `# Open findings\n## ${scenario === "absent" ? "F02" : "F01"}: Correct source\n**Model**: ${scenario === "level" ? "unknown" : "A"}\nStatus: Open\nFix source.js to return 1, with its test.\n`)
