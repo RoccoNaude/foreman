@@ -62,9 +62,23 @@ do not replace project settings, model checks or approval gates.
   not cover it. In `Pull request` mode, ask whether to merge it now or
   leave it for the owner to merge on GitHub. Merge only the PR opened in
   this session, in the checkout's own repository, and only if `gh` shows it
-  open and mergeable with its head equal to the reviewed local tip. Never
-  bypass branch protection, failing or pending checks, or required reviews;
-  if it cannot be merged, say why and leave it open. After a merge the
+   open with `mergeable` `MERGEABLE` and `mergeStateStatus` `CLEAN`, with
+   its head equal to the reviewed local tip. Never bypass branch protection,
+   failing or pending checks, or required reviews;
+   if it cannot be merged, say why and leave it open. Before inviting a recheck,
+   confirm the blockers in the same PR's merge details on GitHub, even if
+   `gh pr checks <number> --repo <owner/repo> --required` lists passing
+   checks: another required check may still be waiting to report.
+   Count an unreported check as pending only if GitHub shows it is waiting
+   for a status to be reported. Verify that no other blocker applies,
+   including missing required reviews or unresolved conversations
+   subject to a resolution rule. `BLOCKED` plus a pending check is not enough.
+   If another blocker exists or cannot be ruled out, explain why and
+   leave the PR open. Only if pending required checks are the sole blocker,
+   tell the owner they can ask for a recheck in this session. On their
+   request, reread that same PR with `gh` and repeat all merge checks
+   against the same reviewed tip before offering the merge and asking
+   for explicit approval. After a merge the
   owner approved here, and only once `gh` shows it merged, fast-forward the
   main branch (that approval covers it). If the owner merged on GitHub, do
   not fast-forward without asking. Either way, once merged, ask whether to

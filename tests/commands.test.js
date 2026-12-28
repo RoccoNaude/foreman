@@ -157,7 +157,7 @@ test("shared issue instructions cover input, access, model and remote-write boun
     "Ask once for pushing the task branch and opening its PR together",
     "An explicit approval covers that step once: do not ask again before doing it. Ask again if it fails or what the owner approved changes. Every step still needs explicit approval",
     "approval to open the PR does not cover it", "ask whether to merge it now or leave it for the owner to merge on GitHub",
-    "Merge only the PR opened in this session, in the checkout's own repository, and only if `gh` shows it open and mergeable with its head equal to the reviewed local tip",
+    "Merge only the PR opened in this session, in the checkout's own repository, and only if `gh` shows it open with `mergeable` `MERGEABLE` and `mergeStateStatus` `CLEAN`, with its head equal to the reviewed local tip",
     "Never bypass branch protection, failing or pending checks, or required reviews; if it cannot be merged, say why and leave it open",
     "After a merge the owner approved here, and only once `gh` shows it merged, fast-forward the main branch (that approval covers it). If the owner merged on GitHub, do not fast-forward without asking. Either way, once merged, ask whether to delete the task branch",
   ]) assert.ok(policy.includes(requirement), requirement)
@@ -252,8 +252,15 @@ test("push follows the Remote setting in both workflows and the settings templat
   }
   assert.match(claude, /with AskUserQuestion; if it is unavailable, in text/)
   assert.match(prompts[0].text, /with the `question` tool; if it is unavailable, in text/)
-  assert.ok(readFileSync(new URL("../shared/github-issues.md", import.meta.url), "utf8").replace(/\s+/g, " ")
-    .includes("asked with the tool's interactive question where it exists, else in text"))
+  const issues = readFileSync(new URL("../shared/github-issues.md", import.meta.url), "utf8").replace(/\s+/g, " ")
+  assert.ok(issues.includes("asked with the tool's interactive question where it exists, else in text"))
+  for (const text of [claude, prompts[0].text, issues].map(t => t.replace(/\s+/g, " "))) for (const requirement of [
+    "Before inviting a recheck, confirm the blockers in the same PR's merge details on GitHub, even if `gh pr checks <number> --repo <owner/repo> --required` lists passing checks: another required check may still be waiting to report",
+    "Count an unreported check as pending only if GitHub shows it is waiting for a status to be reported",
+    "`BLOCKED` plus a pending check is not enough. If another blocker exists or cannot be ruled out, explain why and leave the PR open",
+    "Only if pending required checks are the sole blocker, tell the owner they can ask for a recheck in this session",
+    "On their request, reread that same PR with `gh` and repeat all merge checks against the same reviewed tip before offering the merge and asking for explicit approval",
+  ]) assert.ok(text.includes(requirement), requirement)
   const settings = readFileSync(new URL("../shared/templates/settings.md", import.meta.url), "utf8").replace(/\s+/g, " ")
   for (const requirement of ["**Remote:** `None`", "`Push main after merge`", "`Pull request`", "Missing or unrecognised: `None`",
     "ask whether to merge the PR now or leave it for you to merge on GitHub", "delete the merged branch locally, also on `origin`, or keep it"])
