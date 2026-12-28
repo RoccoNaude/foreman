@@ -4,8 +4,8 @@
 
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757.svg)](https://claude.com/claude-code)
-![Claude Code version](https://img.shields.io/badge/Claude_Code-0.6.1-lightgrey.svg)
-![OpenCode package version](https://img.shields.io/badge/OpenCode-0.5.1-lightgrey.svg)
+![Claude Code version](https://img.shields.io/badge/Claude_Code-0.6.2-lightgrey.svg)
+![OpenCode package version](https://img.shields.io/badge/OpenCode-0.5.2-lightgrey.svg)
 
 foreman is a small, opinionated workflow for building software with AI
 coding agents. Like a foreman on site, it gives each job to a worker of
@@ -177,7 +177,7 @@ flowchart TB
 | 3. Branch | `<id>-<short-name>` from a clean main branch. With `Pull request`, offers to delete branches whose PRs merged, locally or also on `origin`. |
 | 4. Implement | The smallest complete change, plus its test. |
 | 5. Verify | Runs the project's checks (tests, lint, types) and fixes what fails. |
-| 6. Review | **Claude Code:** independent `foreman:reviewer` on `claude-opus-5-5`.<br>**OpenCode:** independent `foreman-reviewer` on `openai/gpt-6.1-sol#high`.<br><br>**Review method:** `ponytail-review` is the primary path. OpenCode permits disclosed manual fallback only when the skill is unavailable; a skill execution failure blocks approval. Claude Code also permits fallback when the skill cannot run.<br><br>**Findings:** must-fix items are fixed and reviewed once more. If any remain, foreman hands back to you. Items that can wait become new findings. |
+| 6. Review | **Claude Code:** independent `foreman:reviewer` on `claude-opus-5-6` (zero data retention organisations: see [Reviewer](shared/model-levels.md#reviewer)).<br>**OpenCode:** independent `foreman-reviewer` on `openai/gpt-6.2-sol#high`.<br><br>**Review method:** `ponytail-review` is the primary path. OpenCode permits disclosed manual fallback only when the skill is unavailable; a skill execution failure blocks approval. Claude Code also permits fallback when the skill cannot run.<br><br>**Findings:** must-fix items are fixed and reviewed once more. If any remain, foreman hands back to you. Items that can wait become new findings. |
 | 7. Record | Moves the finding to Implemented, ticks the plan task with the date, or reports issue completion locally without changing GitHub. |
 | 8. Commit and merge | Shows the diff and message (`F01: ...`), then asks before committing and again before merging. With **Remote** set, asks separately before pushing main or opening a PR (merged on GitHub); once the PR is merged, asks whether to delete the branch locally, also on `origin`, or keep it. Approvals use the tool's interactive question (AskUserQuestion, OpenCode `question`) where available, else text. |
 
@@ -186,14 +186,14 @@ flowchart TB
 Each task's level is written on it by whoever raised it, never guessed
 by the model about to do it. The highest matching level wins.
 
-| Level | For | Claude Code model |
-|---|---|---|
-| A | Irreplaceable data, production systems, money or date logic, changes across modules, judgement | Opus 5.5 |
-| B | One function, with the change and its test spelled out | Sonnet 5.5 |
-| C | Deleting or moving code, checked by the full test suite | Haiku 5.5 |
-| Human | A decision from outside the code comes first | then A, B or C |
+| Level | For | Anthropic model | OpenAI model |
+|---|---|---|---|
+| A | Irreplaceable data, production systems, money or date logic, changes across modules, judgement | Opus 5.6 (default), Opus 5.5 | GPT-6.3 Astra, GPT-6.2 Sol, GPT-6.1 Sol |
+| B | One function, with the change and its test spelled out | Sonnet 5.6 | GPT-6.1 Terra, GPT-6 Sol |
+| C | Deleting or moving code, checked by the full test suite | Haiku 5.5 | GPT-6 Luna |
+| Human | A decision from outside the code comes first | then A, B or C | then A, B or C |
 
-The full table, with OpenAI and local models, the reviewer settings and
+The full table, with local models, the reviewer settings and
 tested behaviour, is in [`shared/model-levels.md`](shared/model-levels.md).
 It ships with the plugin; to display only its models-per-level table from
 any project, run:
@@ -243,7 +243,7 @@ For Zed / ACP, use `foreman models` without `/`; see the
 
 ### OpenCode V2
 
-1. **Check model access.** You need `openai/gpt-6.1-sol#high` for the reviewer
+1. **Check model access.** You need `openai/gpt-6.2-sol#high` for the reviewer
    and a task-qualified implementation model.
 2. **Install** from a shell for use in all projects:
 

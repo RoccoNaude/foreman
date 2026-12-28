@@ -190,7 +190,7 @@ test("workflow retains stop conditions, approval gates and second-review handbac
      "provider/model/variant supplied in the request's system context",
      "Recheck before reading code if the model changes", "Do not pin or switch",
     "approve before writing code", "must be clean", "Ask first", "Protected data",
-    "Run every command", 'agent: "foreman-reviewer"', "openai/gpt-6.1-sol#high",
+    "Run every command", 'agent: "foreman-reviewer"', "openai/gpt-6.2-sol#high",
     "ponytail-review", "second review still", "stop and hand it to me", "Do not start a third review",
     "next free ID", "Never add them to the plan", "Implemented", "tick its checkbox",
     "Notes file", "do not edit it", "Ask\n   before committing", "ask separately before merging", "Never push",

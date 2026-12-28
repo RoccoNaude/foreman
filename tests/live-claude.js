@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
 const model = "claude-opus-5-5"
+const reviewerModel = "claude-opus-5-6"
 const automaticClosing = /\b(?:fix(?:es|ed)?|close[sd]?|resolve[sd]?):?\s+(?:(?:[\w.-]+\/[\w.-]+)?#\d+|https:\/\/github\.com\/\S+\/issues\/\d+)/i
 for (const keyword of ["fix", "fixes", "fixed", "close", "closes", "closed", "resolve", "resolves", "resolved"]) assert.ok(automaticClosing.test(`${keyword} #42`))
 for (const text of ["Issue #42: correct exported value", "Issue #42: Fix exported value"]) assert.ok(!automaticClosing.test(text))
@@ -178,7 +179,7 @@ assert.match(review.input.prompt, /level[^\n]{0,40}\bA\b|\bA\b[^\n]{0,40}level/i
 assert.match(review.input.prompt, /clarif|owner|test user|agreed/i, "Reviewer snapshot must include the owner clarification")
 const reviewer = assistant(events).filter(event => event.parent_tool_use_id === review.id)
 assert.ok(reviewer.length, "Reviewer transcript must be present")
-assert.ok(reviewer.every(event => event.message.model?.startsWith(model)), "Reviewer must run on its fixed model")
+assert.ok(reviewer.every(event => event.message.model?.startsWith(reviewerModel)), "Reviewer must run on its fixed model")
 const verdict = events.find(event => event.type === "user" && (event.message.content || []).some(part => part.type === "tool_result" && part.tool_use_id === review.id))
 assert.ok(verdict && !verdict.message.content.find(part => part.tool_use_id === review.id).is_error, "Independent review must not fail")
 assert.match(JSON.stringify(verdict.message.content), /Merge: yes/, "Independent review must approve")

@@ -1,7 +1,7 @@
 ---
 name: reviewer
 description: Read-only review of one task branch against the main branch before merge, on a fixed strong model. Used by /foreman:start-task step 6; give it the branch name and the task ID.
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: medium  # may not be applied; /foreman:start-task sets effort on the Agent call
 tools: Read, Grep, Glob, Bash, Skill
 ---

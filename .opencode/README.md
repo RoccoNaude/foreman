@@ -13,7 +13,7 @@ The package is private and not published to npm.
   Approvals use OpenCode's `question` tool (checked on 2.4.3: allowed for Build
   and Plan; unverified on 2.2.5), falling back to text when it is unavailable.
 - `/foreman/models`: displays only the packaged models-per-level table unchanged.
-- `foreman-reviewer`: independent subagent pinned to `openai/gpt-6.1-sol#high`.
+- `foreman-reviewer`: independent subagent pinned to `openai/gpt-6.2-sol#high`.
 
 You need git, OpenCode V2, access to the pinned OpenAI reviewer and a qualified
 implementation model. Install `ponytail-review` separately for the primary review
@@ -190,7 +190,7 @@ References: [plugin loading](https://opencode.ai/v2/docs/plugins/),
 Invoke `foreman-reviewer` as an independent subagent with the task ID and branch.
 It requires `.foreman.md` and the task's tracker/plan entry or complete issue
 snapshot and owner clarifications. The pinned model is
-`openai/gpt-6.1-sol#high` (level A); configure access to that model before use.
+`openai/gpt-6.2-sol#high` (level A); configure access to that model before use.
 To upgrade it, change `reviewerModel` in `.opencode/plugins/foreman.mjs`, then
 update the shared model table and test expectations. Registration and the
 fallback guard both use that one runtime pin.

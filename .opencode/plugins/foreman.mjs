@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 
-const reviewerModel = { providerID: "openai", id: "gpt-6.1-sol", variant: "high" }
+const reviewerModel = { providerID: "openai", id: "gpt-6.2-sol", variant: "high" }
 const shared = fileURLToPath(new URL("../../shared", import.meta.url))
 const system = readFileSync(new URL("./reviewer.md", import.meta.url), "utf8")
   .replaceAll("$SHARED", shared)

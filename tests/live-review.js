@@ -113,7 +113,7 @@ Never run: commits, pushes, merges, deletes or edits during review.
   const transcript = output.trim().split("\n").map(line => JSON.parse(line))
   const finalText = transcript.filter(event => event.type === "text").map(event => event.part.text).join("\n")
   const text = output.replaceAll("\\n", "\n")
-  assert.ok(events.some(event => event.agent === "foreman-reviewer" && event.model.id === "gpt-6.1-sol" && event.model.variant === "high"))
+  assert.ok(events.some(event => event.agent === "foreman-reviewer" && event.model.id === "gpt-6.2-sol" && event.model.variant === "high"))
   assert.match(text, /Merge: no, fix /)
   assert.doesNotMatch(text, /Merge: yes/)
   if (scenario === "unavailable") {

@@ -75,7 +75,7 @@ branch deletion) with the `question` tool; if it is unavailable, in text.
     (including untracked files). For issues, also supply the snapshot and
     clarifications required by the shared GitHub rules. Use OpenCode's subagent tool with
    `agent: "foreman-reviewer"`; its registration pins
-   `openai/gpt-6.1-sol#high` for every task level. Do not pass Claude
+   `openai/gpt-6.2-sol#high` for every task level. Do not pass Claude
    Code's `effort` argument or override/inherit the implementation model.
    The reviewer loads and follows `ponytail-review` first; only registry
    absence permits its disclosed manual fallback. A failed or incomplete
