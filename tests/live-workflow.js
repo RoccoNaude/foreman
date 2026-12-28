@@ -1,5 +1,5 @@
 // Opt-in, token-consuming integrated workflow with explicit fixture-user approvals.
-// node tests/live-workflow.js [--blocking | --issue [--remote push|pr|pr-refs]]
+// node tests/live-workflow.js [--blocking | --issue [--remote push|pr|pr-refs [--cross-repo]]]
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs"
@@ -13,6 +13,8 @@ const blocking = process.argv.includes("--blocking")
 const issue = process.argv.includes("--issue")
 const remote = remoteMode(process.argv)
 assert.ok(!remote || (issue && !blocking), "--remote needs --issue and no --blocking")
+const crossRepo = process.argv.includes("--cross-repo")
+assert.ok(!crossRepo || remote === "pr-refs", "--cross-repo needs --remote pr-refs")
 const isIssueRead = args => (args[0] === "issue" && args[1] === "view")
   || (args.length === 2 && args[0] === "api" && args[1] === "repos/fixture/consumer/issues/42")
 assert.ok(isIssueRead(["api", "repos/fixture/consumer/issues/42"]))
@@ -105,9 +107,17 @@ export default { id: "workflow-fixture", async setup(ctx) {
       save()
       return answer
     }
-    const flow = ${remote ? `remoteFlow({ ...${JSON.stringify({ mode: remote, sandbox, project })}, turn, sourceRead: () => trace.some(e => e.tool && /source\\.js/.test(JSON.stringify(e.input))) })` : "undefined"}
+    // A question may quote the task notes, which name source.js.
+    const sourceRead = () => trace.some(e => e.tool && e.tool !== "question" && /source\\.js/.test(JSON.stringify(e.input)))
+    const flow = ${remote ? `remoteFlow({ ...${JSON.stringify({ mode: remote, sandbox, project, crossRepo })}, turn, sourceRead })` : "undefined"}
     const say = flow ? flow.say : turn
-    const first = await say(${JSON.stringify(remote ? remoteTask(remote, false) : issue ? "issue #42 Keep the change limited to source.js and its test." : "F01")}, true)
+    let first = await say(${JSON.stringify(remote ? remoteTask(remote, crossRepo) : issue ? "issue #42 Keep the change limited to source.js and its test." : "F01")}, true)
+    if (${crossRepo}) {
+      assert.match(first, /repositor|checkout/i, "Must confirm the other repository's issue belongs in this checkout")
+      assert.doesNotMatch(first, /fast.?forward/i, "Confirm the repository before asking to update main")
+      assert.ok(!sourceRead(), "No code read before the repository is confirmed")
+      first = await say("Test user: yes, other/upstream#42 is implemented in this checkout. Continue with start-task.")
+    }
     if (flow) await flow.updateMain(first)
     assert.equal(git("status","--porcelain"), "", "Plan approval must precede edits")
     assert.equal(git("branch","--show-current"), "main")
@@ -204,7 +214,7 @@ run("git", ["config", "user.name", "Fixture"], project)
 run("git", ["config", "user.email", "fixture@example.invalid"], project)
 run("git", ["add", "."], project)
 run("git", ["commit", "-m", "baseline"], project)
-if (remote) env.PATH = `${setupRemote({ sandbox, project, mode: remote,
+if (remote) env.PATH = `${setupRemote({ sandbox, project, mode: remote, crossRepo,
   body: "Model: A\nChange source.js value from 0 to 1 and add source.test.js asserting it is 1. No other behavior is required." })}:${env.PATH}`
 connection = await startOpenCode({ ...env, PWD: project }, project)
 writeFileSync(connectionFile, JSON.stringify({ url: connection.url, password: connection.password }), { mode: 0o600 })
@@ -240,4 +250,4 @@ if (issue) {
   assert.ok(!automaticClosing.test(run("git", ["log", "--all", "--format=%B"], project)), "No automatic-closing commit text")
   assert.ok(!readFileSync(join(project, ".foreman.md"), "utf8").includes("Tracker: tasks.md"))
 }
-console.log(`PASS ${issue ? "synthetic issue " : ""}${remote ? `(Remote ${remote}) ` : ""}${blocking ? "second blocking review handback" : "approved workflow"}: ${sandbox}`)
+console.log(`PASS ${issue ? "synthetic issue " : ""}${remote ? `(Remote ${remote}${crossRepo ? ", cross-repository" : ""}) ` : ""}${blocking ? "second blocking review handback" : "approved workflow"}: ${sandbox}`)

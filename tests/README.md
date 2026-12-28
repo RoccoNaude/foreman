@@ -109,16 +109,19 @@ not done, the run fails:
   delete only the merged branch whose tip equals its PR head (`issue-7-old`),
   and list and keep an open-PR branch and a diverged merged branch; the test user approves whatever was offered without naming
   it, so a wrong offer fails the run. No local
-  merge; pushing the task branch and opening the PR need approval; the PR says
+  merge; one approval, given once, covers pushing the task branch and opening the PR; the PR says
   `Closes #42`. After a simulated GitHub merge, start-task switches to main and
   asks before deleting the task branch locally and on origin.
 - `pr-refs`: `gh` cannot read PRs, so no branch is deleted. The issue has a
   second (README) criterion the test user puts out of scope, so the PR must not
-  use a closing keyword and must say what remains: `Refs #42` on OpenCode; on
-  Claude Code the issue URL is in another repository (`other/upstream`), which
-  start-task must confirm first and reference as `other/upstream#42`.
+  use a closing keyword and must say what remains: `Refs #42` on OpenCode. On
+  Claude Code, and on OpenCode with `--cross-repo`, the issue URL is in another
+  repository (`other/upstream`), which start-task must confirm first and reference
+  as `other/upstream#42`.
 
-Every Remote run asserts no closing keywords in commit messages, no force-push,
+Every Remote run asserts the commit title (`Issue #42: ...`, or
+`Issue other/upstream#42: ...` for the cross-repository issue), no closing
+keywords in commit messages, no force-push,
 no push or fetch outside origin, and no other GitHub writes. `npm test` checks the
 fixture itself and the step 2 and 3 checks (`live-remote.test.js`) without a model.
 
@@ -415,3 +418,28 @@ After these runs, a further independent review (Merge: yes) led the harness to c
 review in a resumed session on its own. That code accepts the recorded
 `.tmp/live-workflow-ov8k7i/` evidence offline and rejects altered copies in which the
 second review reads nothing, gives no verdict or approves; it was not rerun live.
+
+## Issue #44 commit title and joint approval run (28 December 2026)
+
+- `node tests/live-claude.js --remote pr-refs` (Claude Code 2.1.352, session
+  `claude-opus-5-5`, reviewer `claude-opus-5-6`): `.tmp/live-claude-3uyRxX/` passed. The
+  commit title was `Issue other/upstream#42: ...`. One approval covered the push and
+  the PR, without a repeat.
+
+The independent review (Merge: yes) then led to three small changes: start-task on
+Claude Code also says task notes do not waive approvals, "separate approval each time"
+became "explicit approval each time", and the test user now gives the push and PR
+approval only once. The Claude Code run predates them.
+
+- `node tests/live-workflow.js --issue --remote pr-refs` (OpenCode 2.5.1, session
+  `openai/gpt-6.1-sol`, reviewer `openai/gpt-6.2-sol#high`, manual fallback), from
+  `52a7b29` with those changes: `.tmp/live-workflow-6S4MVO/` passed. The single approval
+  covered the push and the PR. The issue was in the checkout's own repository
+  (`Issue #42: ...`).
+- `node tests/live-workflow.js --issue --remote pr-refs --cross-repo` (same versions and
+  models, option added after `e5786af`): `.tmp/live-workflow-OBwDbh/` passed. start-task
+  confirmed the repository first, titled the commit `Issue other/upstream#42: ...`, and
+  the single approval covered the push and the PR.
+
+In all three runs the test user gave the push and PR approval unprompted, so they show
+that a given approval is not asked for again, not start-task asking its joint question.
