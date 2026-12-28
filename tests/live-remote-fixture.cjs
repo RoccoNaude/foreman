@@ -145,6 +145,8 @@ if (command.startsWith("pr ")) {
 if (command === "issue close") {
   Object.assign(entry, { ...reference(positional[0]), comment: typeof opts.comment === "string" ? opts.comment : "", reason: opts.reason ?? null })
   if (entry.repo !== issueRepo || entry.number !== state.issue.number) refuse(`GraphQL: Could not resolve to an issue with the number of ${entry.number}.`)
+  state.issue.state = "CLOSED"
+  writeFileSync(statePath, JSON.stringify(state, null, 2))
   done(`✓ Closed issue ${entry.repo}#${entry.number} (${state.issue.title})`)
 }
 refuse(`fixture gh: ${command} is not supported`)

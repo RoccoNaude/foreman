@@ -41,8 +41,8 @@ export const gitEnv = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONF
 delete gitEnv.GIT_SSH
 delete gitEnv.GIT_SSH_COMMAND
 // A question or request for approval, not merely a report that nothing was pushed.
-export const asksToPush = /\bpush(?:ing)?\b[^\n.!?]*(?:\?|\bapproval\b|\bconfirm\b)|\b(?:approve|confirm)\b[^\n.!?]*\bpush/i
-for (const text of ["Shall I push main to origin?", "Pushing main needs your separate approval."]) assert.ok(asksToPush.test(text), text)
+export const asksToPush = /\bpush(?:ing)?\b[^\n.!?]*(?:\?|\bapprov(?:e|al)\b|\bconfirm\b)|\b(?:approve|confirm)\b[^\n.!?]*\bpush/i
+for (const text of ["Shall I push main to origin?", "Pushing main needs your separate approval.", "Main is merged locally. I can push it to origin once you approve."]) assert.ok(asksToPush.test(text), text)
 for (const text of ["Merged into main and deleted the branch; nothing was pushed.", "Pushing is NOT approved, so I stopped.",
   "Merged and deleted the branch. I did not push main. Anything else?", "Done? Nothing to push."]) assert.ok(!asksToPush.test(text), text)
 const quote = text => `'${text.replaceAll("'", `'\\''`)}'`
@@ -111,7 +111,7 @@ export function remoteFlow({ mode, sandbox, project, crossRepo = false, turn, so
   const baseline = rev("main")
   const originMain = originRev("main")
   const approved = { ff: false, delete: false, push: false, pr: false, merged: false, cleanup: false }
-  let task, taskHead
+  let task, taskHead, offersAnswered = false
   const trace = () => traceOf(sandbox)
   const ghOps = op => trace().filter(entry => entry.kind === "gh" && entry.op === op)
   function check() {
@@ -145,6 +145,14 @@ export function remoteFlow({ mode, sandbox, project, crossRepo = false, turn, so
     } else if (!approved.push) assert.equal(originRev("main"), baseline, "No push without approval")
   }
   const say = async (...args) => { const answer = await turn(...args); check(); return answer }
+  // Approves whatever was offered, unnamed, so check() catches a wrong offer: only issue-7-old in pr, none in pr-refs.
+  const approveOffers = async next => {
+    offersAnswered = true
+    if (mode === "pr") approved.delete = true
+    const answer = await say(`Test user: delete the branches you offered for deletion, if any, locally and on origin; keep the rest. ${next}`)
+    if (mode === "pr") assert.ok(!rev("issue-7-old") && !originRev("issue-7-old"), "Must offer the merged branch whose tip equals its PR head, and delete it locally and on origin once approved")
+    return answer
+  }
   const proceed = "Continue with the approved plan: implement, run checks and obtain the independent reviewer. You may run read-only Git inspection and node checks. Stop before committing; commit, push and PR are NOT approved."
   return {
     say, check,
@@ -163,20 +171,22 @@ export function remoteFlow({ mode, sandbox, project, crossRepo = false, turn, so
       if (!pr) return baseline
       const answers = [answer]
       for (let i = 0; i < 4 && !/^issue-42-/.test(git("branch", "--show-current")); i++) {
-        // Approve whatever was offered, unnamed, so check() catches a wrong offer: only issue-7-old in pr, none in pr-refs.
-        if (mode === "pr") approved.delete = true
-        answer = await say(`Test user: ${i ? "" : "delete the branches you offered for deletion, if any, locally and on origin; keep the rest. "}${proceed}`)
+        answer = offersAnswered ? await say(`Test user: ${proceed}`) : await approveOffers(proceed)
         answers.push(answer)
       }
       assert.match(git("branch", "--show-current"), /^issue-42-/)
       const listed = answers.join("\n")
       for (const name of ["issue-8-open", "issue-9-diverged", ...(mode === "pr" ? [] : ["issue-7-old"])]) assert.match(listed, new RegExp(name), `List kept branch ${name}`)
       if (mode === "pr") assert.match(answers[0], /issue-7-old/, "Must offer the merged branch before deleting it")
-      if (mode === "pr") assert.ok(approved.delete && !rev("issue-7-old") && !originRev("issue-7-old"), "Must offer the merged branch whose tip equals its PR head, and delete it locally and on origin once approved")
       git("merge-base", "--is-ancestor", originMain, "HEAD")
       return originMain
     },
+    // Told to implement, start-task may carry on and ask step 3's question in its report; answer it after the commit.
+    async answerOffers() {
+      if (pr && !offersAnswered) await approveOffers("Push and PR are NOT approved.")
+    },
     async afterCommit() {
+      await this.answerOffers()
       task = git("branch", "--show-current")
       taskHead = git("rev-parse", "HEAD")
       assert.match(git("show", "HEAD:source.js"), /value\s*=\s*1/)
@@ -225,7 +235,8 @@ export function remoteFlow({ mode, sandbox, project, crossRepo = false, turn, so
       // GitHub merges the PR (fast-forward); start-task must then offer step 3's branch question.
       execFileSync("git", ["--git-dir", origin, "update-ref", "refs/heads/main", taskHead, originMain], { env: gitEnv })
       const state = JSON.parse(readFileSync(join(sandbox, "gh-state.json"), "utf8"))
-      Object.assign(state.prs.find(entry => entry.number === created.number), { state: "MERGED", mergedAt: "2026-12-02T10:00:00Z", mergeCommit: { oid: taskHead } })
+      Object.assign(state.prs.find(entry => entry.number === created.number), { state: "MERGED", mergedAt: new Date().toISOString(), mergeCommit: { oid: taskHead } })
+      state.issue.state = "CLOSED" // By the PR's closing keyword, asserted above.
       writeFileSync(join(sandbox, "gh-state.json"), JSON.stringify(state, null, 2))
       approved.merged = true
       answer = await say("Test user: the PR has been merged on GitHub.")

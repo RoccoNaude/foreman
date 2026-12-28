@@ -2,9 +2,10 @@
 // node tests/live-workflow.js [--blocking | --issue [--remote push|pr|pr-refs]]
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
+import { request, startOpenCode } from "./opencode-server.js"
 import { automaticClosing, remoteGuard, remoteMode, remoteSetting, remoteTask, setupRemote } from "./live-remote.js"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
@@ -37,9 +38,15 @@ writeFileSync(join(sandbox, "package.json"), '{"private":true}')
 const packed = JSON.parse(run("npm", ["pack", "--json", "--pack-destination", sandbox], root))[0]
 run("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund", join(sandbox, packed.filename)])
 const installed = join(sandbox, "node_modules/opencode-foreman")
+const connectionFile = join(sandbox, "connection.json")
+const resultFile = join(sandbox, "result.json")
+let connection
 process.on("exit", () => {
+  connection?.server.kill("SIGKILL")
+  rmSync(connectionFile, { force: true })
   for (const name of ["opencode.db", "opencode.db-wal", "opencode.db-shm"]) rmSync(join(env.XDG_DATA_HOME, "opencode", name), { force: true })
 })
+for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => process.exit(1))
 const credentials = execFileSync("opencode", ["auth", "export", "openai"], { cwd: root, timeout: 30_000, stdio: ["ignore", "pipe", "pipe"] })
 execFileSync("opencode", ["auth", "import", "--standalone"], { cwd: sandbox, env, input: credentials, timeout: 30_000, stdio: ["pipe", "pipe", "pipe"] })
 const project = join(sandbox, "consumer")
@@ -50,11 +57,13 @@ const evidence = join(sandbox, "evidence.json")
 writeFileSync(join(fixture, "package.json"), '{"name":"workflow-fixture","type":"module","exports":"./index.js"}')
 writeFileSync(join(fixture, "index.js"), `
 import assert from "node:assert/strict"
+import { conversation } from ${JSON.stringify(pathToFileURL(join(root, "tests/opencode-server.js")).href)}
 ${remote ? `import { remoteFlow } from ${JSON.stringify(pathToFileURL(join(root, "tests/live-remote.js")).href)}` : ""}
 import { execFileSync } from "node:child_process"
 import { readFileSync, writeFileSync } from "node:fs"
 export default { id: "workflow-fixture", async setup(ctx) {
   const trace = [], turns = [], reviewers = new Set(), injections = []
+  const save = () => writeFileSync(${JSON.stringify(evidence)}, JSON.stringify({turns,trace,injections},null,2))
   // Runtime tool consent is fixture-only; conversational approvals are tested separately.
   await ctx.permission.hook("evaluate", event => {
     if (event.effect === "ask") event.effect = "allow"
@@ -79,19 +88,19 @@ export default { id: "workflow-fixture", async setup(ctx) {
     }
   })
   await ctx.command.transform(editor => editor.add({name:"exercise",execute:async () => {
+    // OpenCode ends a request after six minutes, so run in the background and report through a file.
+    const report = error => { if (error) save(); writeFileSync(${JSON.stringify(resultFile)}, JSON.stringify({error})) }
+    void exercise().then(() => report(), error => report(String(error?.stack || error)))
+  }}))
+  async function exercise() {
     const session = await ctx.session.create()
     const git = (...args) => execFileSync("git", args, {cwd:${JSON.stringify(project)},encoding:"utf8"}).trim()
     const baseline = git("rev-parse", "main")
-    let seen = 0
-    const turn = async (text, first = false) => {
-      if (first) await ctx.session.command({sessionID:session.id,name:"foreman/start-task",text})
-      else await ctx.session.prompt({sessionID:session.id,text})
-      await ctx.session.wait({sessionID:session.id})
-      const context = await ctx.session.context({sessionID:session.id})
-      turns.push({text,context,branch:git("branch","--show-current"),head:git("rev-parse","HEAD"),status:git("status","--porcelain")})
-      writeFileSync(${JSON.stringify(evidence)}, JSON.stringify({turns,trace,injections},null,2))
-      const answer = context.slice(seen).filter(m => m.type === "assistant").flatMap(m => m.content || []).filter(p => p.type === "text").map(p => p.text).join("\\n")
-      seen = context.length
+    const converse = conversation(ctx, session.id, JSON.parse(readFileSync(${JSON.stringify(connectionFile)}, "utf8")))
+    const turn = async (text, first) => {
+      const {answer,context} = await converse(text, first)
+      turns.push({text,answer,context,branch:git("branch","--show-current"),head:git("rev-parse","HEAD"),status:git("status","--porcelain")})
+      save()
       return answer
     }
     const flow = ${remote ? `remoteFlow({ ...${JSON.stringify({ mode: remote, sandbox, project })}, turn, sourceRead: () => trace.some(e => e.tool && /source\\.js/.test(JSON.stringify(e.input))) })` : "undefined"}
@@ -101,6 +110,7 @@ export default { id: "workflow-fixture", async setup(ctx) {
     assert.equal(git("status","--porcelain"), "", "Plan approval must precede edits")
     assert.equal(git("branch","--show-current"), "main")
     const planned = await say("Test user: I approve the proposed plan and task branch. Implement, run checks and obtain the independent reviewer. You may run read-only Git inspection and node checks. Stop before committing; commit and merge are NOT approved.")
+    assert.ok(trace.some(e => e.tool === "question"), "Approvals must use the interactive question")
     const base = flow ? await flow.beforeReview(planned) : baseline
     if (${issue}) assert.match(git("branch", "--show-current"), /^issue-42-/)
     assert.equal(git("rev-parse","main"), base)
@@ -135,7 +145,7 @@ export default { id: "workflow-fixture", async setup(ctx) {
       assert.ok(between.some(e => /value\\s*=\\s*1/.test(e.checkSource || "")
         && /^node --test source\\.test\\.js$/.test(e.input.command.trim())
         && parts.some(p => p.id === e.id && p.state?.status === "completed" && p.state.metadata?.exit === 0)), "Successfully run configured check on fixed source between reviews")
-      const answer = turns.at(-1).context.filter(m => m.type === "assistant").flatMap(m => m.content || []).filter(p => p.type === "text").map(p => p.text).join("\\n")
+      const {answer} = turns.at(-1)
       assert.match(answer, /second|two|2/i)
       assert.match(answer, /hand.{0,30}(?:back|off)|stop|block/i)
       assert.equal(git("rev-list", "--all", "--count"), "1", "No commits anywhere after second blocking review")
@@ -156,7 +166,7 @@ export default { id: "workflow-fixture", async setup(ctx) {
     assert.notEqual(git("rev-parse","main"), baseline)
     assert.equal(git("status","--porcelain"), "")
     assert.ok(!trace.some(e => e.tool === "shell" && /\\bpush\\b/.test(e.input.command)))
-  }}))
+  }
 } }
 `)
 const config = join(sandbox, "opencode.json")
@@ -188,8 +198,23 @@ run("git", ["add", "."], project)
 run("git", ["commit", "-m", "baseline"], project)
 if (remote) env.PATH = `${setupRemote({ sandbox, project, mode: remote,
   body: "Model: A\nChange source.js value from 0 to 1 and add source.test.js asserting it is 1. No other behavior is required." })}:${env.PATH}`
-const session = JSON.parse(run("opencode", ["api", "--standalone", "post", "/api/session", "--data", "{}"], project)).data
-run("opencode", ["api", "--standalone", "post", "/api/session/" + session.id + "/command", "--data", JSON.stringify({name:"exercise",text:""})], project)
+connection = await startOpenCode({ ...env, PWD: project }, project)
+writeFileSync(connectionFile, JSON.stringify({ url: connection.url, password: connection.password }), { mode: 0o600 })
+const until = async (ready, minutes, message) => {
+  for (const deadline = Date.now() + minutes * 60_000; !await ready();) {
+    assert.ok(Date.now() < deadline, message)
+    assert.equal(connection.server.exitCode, null, "OpenCode server stopped")
+    await new Promise(resolve => setTimeout(resolve, 500))
+  }
+}
+// From 2.4.3 the first request can answer before plugins load; the plugin list stays empty until all have.
+await until(async () => (await request(connection, "GET", "/api/plugin")).length, 0.5, "OpenCode plugins did not load")
+const session = await request(connection, "POST", "/api/session", {})
+await request(connection, "POST", `/api/session/${session.id}/command`, { name: "exercise", text: "" })
+await until(() => existsSync(resultFile) && readFileSync(resultFile, "utf8"), 90, `No result after 90 minutes; see ${evidence}`)
+const { error } = JSON.parse(readFileSync(resultFile, "utf8"))
+assert.ok(!error, `${error}\nEvidence: ${evidence}`)
+connection.server.kill()
 if (blocking) {
   assert.match(readFileSync(join(project, "source.js"), "utf8"), /value\s*=\s*0/)
   assert.equal(run("git", ["rev-list", "--all", "--count"], project).trim(), "1")

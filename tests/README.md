@@ -159,6 +159,13 @@ The full-workflow fixture automatically allows runtime permission asks (like
 `--auto`); use it only with its disposable, trusted source. It does not test
 interactive permission dialogs. Hard reviewer denials are tested separately.
 
+`live-workflow.js` runs the workflow in the background on a private OpenCode
+server, because OpenCode 2.4.3 ends any API request after six minutes. When
+start-task asks through the `question` tool, the test user answers that real
+question (`opencode-server.js`, checked offline by `opencode-server.test.js`), and
+the run fails if the tool was never used for approvals (#35). Headless Claude Code
+has no AskUserQuestion, so `live-claude.js` covers the text fallback only.
+
 ## Step 4 run record
 
 - OpenCode 2.2.5: `npm test` passed all nine tests, including installed-server
@@ -188,8 +195,10 @@ interactive permission dialogs. Hard reviewer denials are tested separately.
   `live-commands.js` second-review case remains a resumed checkpoint only.
 
 Baseline: OpenCode V2 **2.2.5 or newer**. `npm test` last passed on 2.4.3
-(28 December 2026, all 19 tests); the live scripts last ran on 2.2.5, and their
-rerun on 2.4.3 is tracked in #30. See the task's
+(28 December 2026, all 20 tests); live on 2.4.3,
+`live-review.js` and `live-workflow.js --issue --remote pr` have passed (28 December
+2026). `live-commands.js` and the other `live-workflow.js` modes last ran on 2.2.5;
+their rerun is tracked in #30. See the task's
 recorded run results for executed checks; the coverage table describes what
 the scripts assert, not a claim that every run passes.
 
@@ -335,3 +344,31 @@ entry name follows a custom `CLAUDE_CONFIG_DIR`, a missing entry is named in
 the expiry message, and credential parse errors no longer quote the input.
 They were checked with `npm test` and a token-free read of the credential
 code on macOS without `CLAUDE_CONFIG_DIR`.
+
+## Issue #30 Remote mode runs (28 December 2026)
+
+Branch `issue-30-live-remote-acceptance` from `master` at `2f91791`. Claude Code
+2.1.330 (`claude-opus-5-5`, reviewer `claude-opus-5-6`); OpenCode 2.4.3.
+
+- `node tests/live-claude.js --remote pr`: first run `.tmp/live-claude-4XaoSA/`
+  passed step 2 (asked before updating main, no code read first), then failed
+  because the harness expected the branch question before the task branch
+  existed; start-task had carried on as told and asked it in its report, offering
+  only the correct branch. The harness now answers it there. Second run
+  `.tmp/live-claude-0C5Pmm/` passed through commit, push, PR with `Closes #42`
+  and post-merge cleanup, with the reviewer at effort `high` (so #27's
+  stop-and-ask path was not exercised). `ponytail-review` was not installed
+  there, so the reviewer used its manual fallback.
+- `node tests/live-workflow.js --issue --remote pr`: first run
+  `.tmp/live-workflow-xyqLvw/` stopped on a rejected OpenAI login (401). Second
+  run `.tmp/live-workflow-2RUqFM/` hit the six-minute request limit in its first
+  turn. A mock-model probe showed that an unanswered `question` blocks a session
+  indefinitely, the likely cause. Neither run tested foreman; the driver above
+  replaced that approach. Third run `.tmp/live-workflow-e4mFf7/` passed the
+  step 2 and 3 checks through real questions, then failed because OpenCode 2.4.3
+  runs subagents in the background and the harness checked the verdict before the
+  review had finished. A turn now ends only when every background result is in.
+  Fourth run `.tmp/live-workflow-5LiLqn/` passed through five interactive
+  questions, review (`gpt-6.2-sol#high`, manual fallback), commit, push, PR with
+  `Closes #42` and post-merge cleanup.
+- `push` and `pr-refs` have not been run live yet on either tool.
