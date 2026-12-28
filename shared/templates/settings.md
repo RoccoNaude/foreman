@@ -29,8 +29,9 @@ settings and checks are still required; issues are not copied into local files.
 - **Main branch:** `main`
 - **Remote:** `None` (local only, never push), `Push main after merge`
   (ask separately before pushing the main branch) or `Pull request` (ask
-  once for pushing the task branch and opening a PR; merged on GitHub; then
-  asks whether to delete the merged branch locally, also on `origin`, or keep it).
+  once for pushing the task branch and opening a PR; then ask whether to merge
+  the PR now or leave it for you to merge on GitHub; once it is merged,
+  ask whether to delete the merged branch locally, also on `origin`, or keep it).
   Missing or unrecognised: `None`.
 
 ## Checks

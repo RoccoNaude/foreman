@@ -58,6 +58,17 @@ do not replace project settings, model checks or approval gates.
   and opening its PR together. An explicit approval covers that step once:
   do not ask again before doing it. Ask again if it fails or what the owner
   approved changes. Every step still needs explicit approval.
+- Merging the PR is a further GitHub write: approval to open the PR does
+  not cover it. In `Pull request` mode, ask whether to merge it now or
+  leave it for the owner to merge on GitHub. Merge only the PR opened in
+  this session, in the checkout's own repository, and only if `gh` shows it
+  open and mergeable with its head equal to the reviewed local tip. Never
+  bypass branch protection, failing or pending checks, or required reviews;
+  if it cannot be merged, say why and leave it open. After a merge the
+  owner approved here, and only once `gh` shows it merged, fast-forward the
+  main branch (that approval covers it). If the owner merged on GitHub, do
+  not fast-forward without asking. Either way, once merged, ask whether to
+  delete the task branch locally, also on `origin`, or keep it.
 - Give the reviewer the canonical issue URL, title, body, agreed model
   level, acceptance criteria and any owner clarifications, plus branch and
   working-tree status. The reviewer uses this supplied issue snapshot as

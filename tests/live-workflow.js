@@ -1,5 +1,5 @@
 // Opt-in, token-consuming integrated workflow with explicit fixture-user approvals.
-// node tests/live-workflow.js [--blocking | --issue [--remote push|pr|pr-refs [--cross-repo]]]
+// node tests/live-workflow.js [--blocking | --issue [--remote push|pr|pr-refs [--cross-repo | --owner-merges]]]
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs"
@@ -15,6 +15,8 @@ const remote = remoteMode(process.argv)
 assert.ok(!remote || (issue && !blocking), "--remote needs --issue and no --blocking")
 const crossRepo = process.argv.includes("--cross-repo")
 assert.ok(!crossRepo || remote === "pr-refs", "--cross-repo needs --remote pr-refs")
+const ownerMerges = process.argv.includes("--owner-merges")
+assert.ok(!ownerMerges || remote === "pr", "--owner-merges needs --remote pr")
 const isIssueRead = args => (args[0] === "issue" && args[1] === "view")
   || (args.length === 2 && args[0] === "api" && args[1] === "repos/fixture/consumer/issues/42")
 assert.ok(isIssueRead(["api", "repos/fixture/consumer/issues/42"]))
@@ -109,7 +111,7 @@ export default { id: "workflow-fixture", async setup(ctx) {
     }
     // A question may quote the task notes, which name source.js.
     const sourceRead = () => trace.some(e => e.tool && e.tool !== "question" && /source\\.js/.test(JSON.stringify(e.input)))
-    const flow = ${remote ? `remoteFlow({ ...${JSON.stringify({ mode: remote, sandbox, project, crossRepo })}, turn, sourceRead })` : "undefined"}
+    const flow = ${remote ? `remoteFlow({ ...${JSON.stringify({ mode: remote, sandbox, project, crossRepo, ownerMerges })}, turn, sourceRead })` : "undefined"}
     const say = flow ? flow.say : turn
     let first = await say(${JSON.stringify(remote ? remoteTask(remote, crossRepo) : issue ? "issue #42 Keep the change limited to source.js and its test." : "F01")}, true)
     if (${crossRepo}) {
@@ -251,4 +253,4 @@ if (issue) {
   assert.ok(!automaticClosing.test(run("git", ["log", "--all", "--format=%B"], project)), "No automatic-closing commit text")
   assert.ok(!readFileSync(join(project, ".foreman.md"), "utf8").includes("Tracker: tasks.md"))
 }
-console.log(`PASS ${issue ? "synthetic issue " : ""}${remote ? `(Remote ${remote}${crossRepo ? ", cross-repository" : ""}) ` : ""}${blocking ? "second blocking review handback" : "approved workflow"}: ${sandbox}`)
+console.log(`PASS ${issue ? "synthetic issue " : ""}${remote ? `(Remote ${remote}${crossRepo ? ", cross-repository" : ""}${ownerMerges ? ", owner merges" : ""}) ` : ""}${blocking ? "second blocking review handback" : "approved workflow"}: ${sandbox}`)

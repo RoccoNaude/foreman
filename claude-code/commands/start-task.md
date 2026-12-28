@@ -127,7 +127,22 @@ needs my explicit approval.
      pushing the task branch and opening a PR against the main branch. For an issue,
      its description says `Closes #42` if the shared GitHub rules' guards
      are met, else `Refs #42` and what remains. The merge happens on
-     GitHub. If `gh` shows the PR merged in this session and its head
+     GitHub. After opening the PR, read it with `gh`. Offer to merge it only
+     if it is the PR opened in this session, in this checkout's repository,
+     open, with `mergeable` `MERGEABLE` and `mergeStateStatus` `CLEAN` (read
+     again while `UNKNOWN`), and its head equals the reviewed local tip. Ask
+     one question: merge the PR now, or leave it for me to merge on GitHub.
+     Name the merge method (the repository's default if allowed, else one it
+     allows) and say that the main branch is fast-forwarded afterwards. Once
+     I approve, repeat those checks, then run `gh pr merge <number> --repo
+     <owner/repo> --<method> --match-head-commit <reviewed tip>`. Never use
+     `--admin`, `--auto` or `--delete-branch`; never bypass branch
+     protection, failing or pending checks, or required reviews. If the PR
+     cannot be merged, say why and leave it open. After a merge I approved
+     here, and only once `gh` shows it merged, switch to the main branch and
+     fast-forward it from its remote (never rebase or force), before the
+     branch question. If I merged on GitHub, do not fast-forward without
+     asking. If `gh` shows the PR merged in this session and its head
      equals the local tip, switch to the main branch and ask step 3's
      branch question. If not yet merged, tell me to say when it is, then
      check again; otherwise a later step 3 offers the cleanup.

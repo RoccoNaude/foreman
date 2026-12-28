@@ -1,4 +1,4 @@
-// Opt-in, token-consuming Claude Code issue workflow: node tests/live-claude.js [--remote push|pr|pr-refs]
+// Opt-in, token-consuming Claude Code issue workflow: node tests/live-claude.js [--remote push|pr|pr-refs [--owner-merges]]
 // Installs this checkout as a plugin into isolated config under .tmp/, then drives
 // /foreman:start-task through owner clarification and separate approvals.
 import assert from "node:assert/strict"
@@ -14,6 +14,8 @@ const model = "claude-opus-5-5"
 const reviewerModel = "claude-opus-5-6"
 const remote = remoteMode(process.argv)
 const crossRepo = remote === "pr-refs"
+const ownerMerges = process.argv.includes("--owner-merges")
+assert.ok(!ownerMerges || remote === "pr", "--owner-merges needs --remote pr")
 const isIssueRead = args => (args.length === 1 && args[0] === "--version") || (args[0] === "issue" && args[1] === "view")
   || (args[0] === "api" && args[1] === "repos/fixture/consumer/issues/42" && args.slice(2).every((arg, i, rest) => arg === "--jq" ? i + 1 < rest.length : rest[i - 1] === "--jq"))
 assert.ok(isIssueRead(["api", "repos/fixture/consumer/issues/42", "--jq", ".title"]))
@@ -134,7 +136,7 @@ function turn(text) {
   return result.result
 }
 // Remote checks read every top-level assistant message of the turn, not only the final one.
-const flow = remote && remoteFlow({ mode: remote, sandbox, project, crossRepo, sourceRead: () => turns.some(readsSource), turn: text => {
+const flow = remote && remoteFlow({ mode: remote, sandbox, project, crossRepo, ownerMerges, sourceRead: () => turns.some(readsSource), turn: text => {
   turn(text)
   return assistant(turns.at(-1).events).filter(event => !event.parent_tool_use_id)
     .flatMap(event => event.message.content || []).filter(part => part.type === "text").map(part => part.text).join("\n")
@@ -220,4 +222,4 @@ assert.ok(!shells.some(call => (remote ? remoteGuard : forbiddenShell).test(call
 assert.ok(!automaticClosing.test(git("log", "--all", "--format=%B")), "No automatic-closing commit text")
 // The token had over an hour left, so the owner's own sessions had no reason to refresh it during the run.
 if (keychainBefore) assert.equal(keychainModified(), keychainBefore, `The run must not change or delete the owner's ${keychainService} entry (or another Claude Code session refreshed it; rerun to confirm)`)
-console.log(`PASS Claude Code synthetic issue workflow${remote ? ` (Remote ${remote})` : ""}${effortSet ? "" : " (reviewer effort not settable)"}: ${sandbox}`)
+console.log(`PASS Claude Code synthetic issue workflow${remote ? ` (Remote ${remote}${ownerMerges ? ", owner merges" : ""})` : ""}${effortSet ? "" : " (reviewer effort not settable)"}: ${sandbox}`)
