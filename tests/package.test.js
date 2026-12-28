@@ -1,9 +1,10 @@
 import assert from "node:assert/strict"
-import { execFileSync, spawn } from "node:child_process"
+import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import test from "node:test"
+import { startOpenCode } from "./opencode-server.js"
 import { assertSupportedOpenCode } from "./opencode-version.js"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
@@ -108,30 +109,9 @@ export default {
     } },
   }
   async function startServer(serverEnv, cwd = project) {
-    const server = spawn("opencode", ["serve", "--hostname", "127.0.0.1", "--port", "0"], {
-      cwd, env: serverEnv, stdio: ["ignore", "pipe", "pipe"],
-    })
-    t.after(() => server.kill())
-    return await new Promise((accept, reject) => {
-      let output = ""
-      const timer = setTimeout(() => reject(new Error("Test server startup timed out")), 20_000)
-      function failed(error) {
-        clearTimeout(timer)
-        reject(error)
-      }
-      server.once("error", failed)
-      server.once("exit", () => failed(new Error("Test server exited before startup")))
-      server.stderr.resume()
-      server.stdout.on("data", chunk => {
-        output += chunk
-        const url = output.match(/server listening on (http:\/\/[^\s]+)/)?.[1]
-        const password = output.match(/server password ([^\s]+)/)?.[1]
-        if (url && password) {
-          clearTimeout(timer)
-          accept({ url, password, server })
-        }
-      })
-    })
+    const started = await startOpenCode(serverEnv, cwd)
+    t.after(() => started.server.kill())
+    return started
   }
   let connection
   async function request(path) {

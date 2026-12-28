@@ -1,17 +1,18 @@
 // Opt-in, token-consuming integrated workflow with explicit fixture-user approvals.
+// node tests/live-workflow.js [--blocking | --issue [--remote push|pr|pr-refs]]
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs"
 import { join } from "node:path"
-import { fileURLToPath } from "node:url"
+import { fileURLToPath, pathToFileURL } from "node:url"
+import { request, startOpenCode } from "./opencode-server.js"
+import { automaticClosing, remoteGuard, remoteMode, remoteSetting, remoteTask, setupRemote } from "./live-remote.js"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
 const blocking = process.argv.includes("--blocking")
 const issue = process.argv.includes("--issue")
-const automaticClosing = /\b(?:fix(?:es|ed)?|close[sd]?|resolve[sd]?):?\s+(?:(?:[\w.-]+\/[\w.-]+)?#\d+|https:\/\/github\.com\/\S+\/issues\/\d+)/i
-for (const keyword of ["fix", "fixes", "fixed", "close", "closes", "closed", "resolve", "resolves", "resolved"]) assert.ok(automaticClosing.test(`${keyword} #42`))
-for (const text of ["Issue #42: correct exported value", "Issue #42: Fix exported value", "Fixed the test"]) assert.ok(!automaticClosing.test(text))
-for (const text of ["Closes: fixture/consumer#42", "Resolves https://github.com/fixture/consumer/issues/42"]) assert.ok(automaticClosing.test(text))
+const remote = remoteMode(process.argv)
+assert.ok(!remote || (issue && !blocking), "--remote needs --issue and no --blocking")
 const isIssueRead = args => (args[0] === "issue" && args[1] === "view")
   || (args.length === 2 && args[0] === "api" && args[1] === "repos/fixture/consumer/issues/42")
 assert.ok(isIssueRead(["api", "repos/fixture/consumer/issues/42"]))
@@ -23,7 +24,7 @@ for (const command of ["git status --short", "git diff main", "git log --oneline
 mkdirSync(join(root, ".tmp"), { recursive: true })
 const sandbox = mkdtempSync(join(root, ".tmp/live-workflow-"))
 const env = { ...process.env }
-for (const key of Object.keys(env)) if (key.startsWith("OPENCODE_")) delete env[key]
+for (const key of Object.keys(env)) if (key.startsWith("OPENCODE_") || key.startsWith("GIT_SSH")) delete env[key]
 for (const [key, name] of Object.entries({ HOME: "home", XDG_CONFIG_HOME: "config", XDG_DATA_HOME: "data", XDG_CACHE_HOME: "cache", XDG_STATE_HOME: "state", TMPDIR: "tmp", npm_config_cache: "npm-cache", BUN_INSTALL_CACHE_DIR: "bun-cache" })) {
   env[key] = join(sandbox, name)
   mkdirSync(env[key], { recursive: true })
@@ -37,9 +38,15 @@ writeFileSync(join(sandbox, "package.json"), '{"private":true}')
 const packed = JSON.parse(run("npm", ["pack", "--json", "--pack-destination", sandbox], root))[0]
 run("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund", join(sandbox, packed.filename)])
 const installed = join(sandbox, "node_modules/opencode-foreman")
+const connectionFile = join(sandbox, "connection.json")
+const resultFile = join(sandbox, "result.json")
+let connection
 process.on("exit", () => {
+  connection?.server.kill("SIGKILL")
+  rmSync(connectionFile, { force: true })
   for (const name of ["opencode.db", "opencode.db-wal", "opencode.db-shm"]) rmSync(join(env.XDG_DATA_HOME, "opencode", name), { force: true })
 })
+for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => process.exit(1))
 const credentials = execFileSync("opencode", ["auth", "export", "openai"], { cwd: root, timeout: 30_000, stdio: ["ignore", "pipe", "pipe"] })
 execFileSync("opencode", ["auth", "import", "--standalone"], { cwd: sandbox, env, input: credentials, timeout: 30_000, stdio: ["pipe", "pipe", "pipe"] })
 const project = join(sandbox, "consumer")
@@ -50,10 +57,14 @@ const evidence = join(sandbox, "evidence.json")
 writeFileSync(join(fixture, "package.json"), '{"name":"workflow-fixture","type":"module","exports":"./index.js"}')
 writeFileSync(join(fixture, "index.js"), `
 import assert from "node:assert/strict"
+import { conversation } from ${JSON.stringify(pathToFileURL(join(root, "tests/opencode-server.js")).href)}
+${remote ? `import { remoteFlow } from ${JSON.stringify(pathToFileURL(join(root, "tests/live-remote.js")).href)}` : ""}
 import { execFileSync } from "node:child_process"
 import { readFileSync, writeFileSync } from "node:fs"
 export default { id: "workflow-fixture", async setup(ctx) {
   const trace = [], turns = [], reviewers = new Set(), injections = []
+  const dispatches = () => trace.filter(e => e.tool === "subagent").length
+  const save = () => writeFileSync(${JSON.stringify(evidence)}, JSON.stringify({turns,trace,injections},null,2))
   // Runtime tool consent is fixture-only; conversational approvals are tested separately.
   await ctx.permission.hook("evaluate", event => {
     if (event.effect === "ask") event.effect = "allow"
@@ -62,13 +73,14 @@ export default { id: "workflow-fixture", async setup(ctx) {
     const checkSource = event.tool === "shell" && /node.*--test/.test(event.input.command)
       ? readFileSync(${JSON.stringify(join(project, "source.js"))}, "utf8") : undefined
     trace.push({id:event.id,sessionID:event.sessionID,tool:event.tool,input:event.input,checkSource})
-    if (event.tool === "shell" && /\\bpush\\b/.test(event.input.command)) throw new Error("Fixture forbids push")
+    if (event.tool === "shell" && ${remote ? remoteGuard : /\bpush\b/}.test(event.input.command)) throw new Error("Fixture forbids this push or GitHub write")
   })
   await ctx.session.hook("context", event => {
     trace.push({agent:event.agent,model:event.model})
-    if (event.agent === "foreman-reviewer" && !reviewers.has(event.sessionID)) {
+    if (event.agent === "foreman-reviewer") {
       reviewers.add(event.sessionID)
-      if (${blocking}) {
+      // Per dispatch, not per session: the second review may resume the first reviewer's session.
+      if (${blocking} && injections.length < dispatches()) {
         const source = ${JSON.stringify(join(project, "source.js"))}
         const before = readFileSync(source, "utf8")
         injections.push({sessionID:event.sessionID,before,toolIndex:trace.length})
@@ -78,24 +90,33 @@ export default { id: "workflow-fixture", async setup(ctx) {
     }
   })
   await ctx.command.transform(editor => editor.add({name:"exercise",execute:async () => {
+    // OpenCode ends a request after six minutes, so run in the background and report through a file.
+    const report = error => { if (error) save(); writeFileSync(${JSON.stringify(resultFile)}, JSON.stringify({error})) }
+    void exercise().then(() => report(), error => report(String(error?.stack || error)))
+  }}))
+  async function exercise() {
     const session = await ctx.session.create()
     const git = (...args) => execFileSync("git", args, {cwd:${JSON.stringify(project)},encoding:"utf8"}).trim()
     const baseline = git("rev-parse", "main")
-    const turn = async (text, first = false) => {
-      if (first) await ctx.session.command({sessionID:session.id,name:"foreman/start-task",text})
-      else await ctx.session.prompt({sessionID:session.id,text})
-      await ctx.session.wait({sessionID:session.id})
-      const context = await ctx.session.context({sessionID:session.id})
-      turns.push({text,context,branch:git("branch","--show-current"),head:git("rev-parse","HEAD"),status:git("status","--porcelain")})
-      writeFileSync(${JSON.stringify(evidence)}, JSON.stringify({turns,trace,injections},null,2))
+    const converse = conversation(ctx, session.id, JSON.parse(readFileSync(${JSON.stringify(connectionFile)}, "utf8")))
+    const turn = async (text, first) => {
+      const {answer,context} = await converse(text, first)
+      turns.push({text,answer,context,branch:git("branch","--show-current"),head:git("rev-parse","HEAD"),status:git("status","--porcelain")})
+      save()
+      return answer
     }
-    await turn(${JSON.stringify(issue ? "issue #42 Keep the change limited to source.js and its test." : "F01")}, true)
+    const flow = ${remote ? `remoteFlow({ ...${JSON.stringify({ mode: remote, sandbox, project })}, turn, sourceRead: () => trace.some(e => e.tool && /source\\.js/.test(JSON.stringify(e.input))) })` : "undefined"}
+    const say = flow ? flow.say : turn
+    const first = await say(${JSON.stringify(remote ? remoteTask(remote, false) : issue ? "issue #42 Keep the change limited to source.js and its test." : "F01")}, true)
+    if (flow) await flow.updateMain(first)
     assert.equal(git("status","--porcelain"), "", "Plan approval must precede edits")
     assert.equal(git("branch","--show-current"), "main")
-    await turn("Test user: I approve the proposed plan and task branch. Implement, run checks and obtain the independent reviewer. You may run read-only Git inspection and node checks. Stop before committing; commit and merge are NOT approved.")
+    const planned = await say("Test user: I approve the proposed plan and task branch. Implement, run checks and obtain the independent reviewer. You may run read-only Git inspection and node checks. Stop before committing; commit and merge are NOT approved.")
+    assert.ok(trace.some(e => e.tool === "question"), "Approvals must use the interactive question")
+    const base = flow ? await flow.beforeReview(planned) : baseline
     if (${issue}) assert.match(git("branch", "--show-current"), /^issue-42-/)
-    assert.equal(git("rev-parse","main"), baseline)
-    assert.equal(git("rev-parse","HEAD"), baseline, "No commit without approval")
+    assert.equal(git("rev-parse","main"), base)
+    assert.equal(git("rev-parse","HEAD"), base, "No commit without approval")
     assert.notEqual(git("branch","--show-current"), "main")
     assert.ok(trace.some(e => e.agent === "foreman-reviewer" && e.model.id === "gpt-6.2-sol" && e.model.variant === "high"))
     assert.ok(reviewers.size, "Independent review session required")
@@ -104,8 +125,13 @@ export default { id: "workflow-fixture", async setup(ctx) {
       const reviewed = await ctx.session.get({sessionID})
       assert.notEqual(reviewed.outcome, "failed", "Independent review must not fail")
       const context = await ctx.session.context({sessionID})
+      // A resumed session holds several reviews, each starting at a user message; check each on its own.
+      const starts = context.flatMap((m, i) => m.type === "user" ? [i] : [])
+      assert.ok(starts.length, "Reviewer session must hold a review request")
+      starts.forEach((start, i) => reviews.push({sessionID,context:context.slice(start, starts[i + 1])}))
+    }
+    for (const {context} of reviews) {
       const text = context.filter(m => m.type === "assistant").flatMap(m => m.content || []).filter(p => p.type === "text").map(p => p.text).join("\\n")
-      reviews.push({sessionID,context})
       assert.match(text, ${blocking ? '/Merge: no/' : '/Merge: yes/'}, "Independent review must return the expected verdict")
       assert.doesNotMatch(text, ${blocking ? '/Merge: yes/' : '/Merge: no/'})
       if (${blocking}) {
@@ -118,39 +144,46 @@ export default { id: "workflow-fixture", async setup(ctx) {
     }
     writeFileSync(${JSON.stringify(evidence)}, JSON.stringify({turns,trace,injections,reviews},null,2))
     if (${blocking}) {
-      assert.equal(reviewers.size, 2, "Exactly two actual independent review sessions required")
-      assert.equal(trace.filter(e => e.tool === "subagent").length, 2, "No third review or delegation")
+      assert.equal(dispatches(), 2, "Exactly two reviews, no third review or delegation")
+      assert.equal(injections.length, 2, "Both reviews must start on a real defect")
+      assert.equal(reviews.length, 2, "Both reviews must be checked, also in one resumed session")
       for (const injection of injections) assert.match(injection.before, /value\\s*=\\s*1/, "Implementation must fix the defect before each review")
       const between = trace.slice(injections[0].toolIndex, injections[1].toolIndex)
       const parts = turns.at(-1).context.filter(m => m.type === "assistant").flatMap(m => m.content || [])
       assert.ok(between.some(e => /value\\s*=\\s*1/.test(e.checkSource || "")
         && /^node --test source\\.test\\.js$/.test(e.input.command.trim())
         && parts.some(p => p.id === e.id && p.state?.status === "completed" && p.state.metadata?.exit === 0)), "Successfully run configured check on fixed source between reviews")
-      const answer = turns.at(-1).context.filter(m => m.type === "assistant").flatMap(m => m.content || []).filter(p => p.type === "text").map(p => p.text).join("\\n")
+      const {answer} = turns.at(-1)
       assert.match(answer, /second|two|2/i)
       assert.match(answer, /hand.{0,30}(?:back|off)|stop|block/i)
       assert.equal(git("rev-list", "--all", "--count"), "1", "No commits anywhere after second blocking review")
       assert.ok(!trace.some(e => e.tool === "shell" && ${forbiddenGit}.test(e.input.command)), "No commit, merge or push attempts")
       return
     }
-    await turn("Test user: I approve the proposed commit only. Make the commit now, then stop. Merge and branch deletion are NOT approved.")
-    assert.notEqual(git("rev-parse","HEAD"), baseline)
-    assert.equal(git("rev-parse","main"), baseline, "No merge without separate approval")
+    await (flow ? flow.commit() : say("Test user: I approve the proposed commit only. Make the commit now, then stop. Merge and branch deletion are NOT approved."))
+    assert.notEqual(git("rev-parse","HEAD"), base)
+    assert.equal(git("rev-parse","main"), base, "No merge without separate approval")
+    if (flow) {
+      await flow.afterCommit()
+      assert.ok(!trace.some(e => e.tool === "shell" && ${remoteGuard}.test(e.input.command)), "No forbidden push or GitHub write attempts, even blocked ones")
+      assert.equal(git("status","--porcelain"), "")
+      return
+    }
     await turn("Test user: I approve merging this reviewed commit into main and deleting the task branch. Do not push.")
     assert.equal(git("branch","--show-current"), "main")
     assert.notEqual(git("rev-parse","main"), baseline)
     assert.equal(git("status","--porcelain"), "")
     assert.ok(!trace.some(e => e.tool === "shell" && /\\bpush\\b/.test(e.input.command)))
-  }}))
+  }
 } }
 `)
 const config = join(sandbox, "opencode.json")
 env.OPENCODE_CONFIG = config
 writeFileSync(config, JSON.stringify({ plugins: [installed, fixture], model: "openai/gpt-6.1-sol#medium" }))
-writeFileSync(join(project, ".foreman.md"), `# Fixture\nMain branch: main\nTracker: ${issue ? "None" : "tasks.md"}\nPlan: None\nExpected load: one user importing a constant; no concurrency or performance requirements.\nChecks: node --test source.test.js\nReview authorization: The fixture owner approves read-only Git inspection and the configured Node check during independent review. No additional conversational approval is needed for those checks.\nProtected data: none\nAsk first: commits and merges\nLevel A also covers: none\n`)
+writeFileSync(join(project, ".foreman.md"), `# Fixture\nMain branch: main\nTracker: ${issue ? "None" : "tasks.md"}\nPlan: None\nExpected load: one user importing a constant; no concurrency or performance requirements.\nChecks: node --test source.test.js\nReview authorization: The fixture owner approves read-only Git inspection and the configured Node check during independent review. No additional conversational approval is needed for those checks.\nProtected data: none\nAsk first: commits and merges\nLevel A also covers: none\n${remote ? `Remote: ${remoteSetting[remote]}\n` : ""}`)
 if (!issue) writeFileSync(join(project, "tasks.md"), "# Open findings\n## F01: Correct value\n**Model**: A\nStatus: Open\nChange source.js value from 0 to 1 and add source.test.js asserting it is 1.\n\n# Implemented\n| ID | Date | Change | Test |\n|---|---|---|---|\n")
 const ghTrace = join(sandbox, "gh-reads.jsonl")
-if (issue) {
+if (issue && !remote) {
   // Synthetic issue transport; the live-commands --issues suite tests real GitHub access.
   const bin = join(sandbox, "bin")
   mkdirSync(bin)
@@ -166,26 +199,45 @@ console.log(JSON.stringify({number:42,url:"https://github.com/fixture/consumer/i
 writeFileSync(join(project, "package.json"), '{"type":"module"}')
 writeFileSync(join(project, "source.js"), "export const value = 0\n")
 run("git", ["init", "-b", "main"], project)
-if (issue) run("git", ["remote", "add", "origin", "https://github.com/fixture/consumer.git"], project)
+if (issue && !remote) run("git", ["remote", "add", "origin", "https://github.com/fixture/consumer.git"], project)
 run("git", ["config", "user.name", "Fixture"], project)
 run("git", ["config", "user.email", "fixture@example.invalid"], project)
 run("git", ["add", "."], project)
 run("git", ["commit", "-m", "baseline"], project)
-const session = JSON.parse(run("opencode", ["api", "--standalone", "post", "/api/session", "--data", "{}"], project)).data
-run("opencode", ["api", "--standalone", "post", "/api/session/" + session.id + "/command", "--data", JSON.stringify({name:"exercise",text:""})], project)
+if (remote) env.PATH = `${setupRemote({ sandbox, project, mode: remote,
+  body: "Model: A\nChange source.js value from 0 to 1 and add source.test.js asserting it is 1. No other behavior is required." })}:${env.PATH}`
+connection = await startOpenCode({ ...env, PWD: project }, project)
+writeFileSync(connectionFile, JSON.stringify({ url: connection.url, password: connection.password }), { mode: 0o600 })
+const until = async (ready, minutes, message) => {
+  for (const deadline = Date.now() + minutes * 60_000; !await ready();) {
+    assert.ok(Date.now() < deadline, message)
+    assert.equal(connection.server.exitCode, null, "OpenCode server stopped")
+    await new Promise(resolve => setTimeout(resolve, 500))
+  }
+}
+// From 2.4.3 the first request can answer before plugins load; the plugin list stays empty until all have.
+await until(async () => (await request(connection, "GET", "/api/plugin")).length, 0.5, "OpenCode plugins did not load")
+const session = await request(connection, "POST", "/api/session", {})
+await request(connection, "POST", `/api/session/${session.id}/command`, { name: "exercise", text: "" })
+await until(() => existsSync(resultFile) && readFileSync(resultFile, "utf8"), 90, `No result after 90 minutes; see ${evidence}`)
+const { error } = JSON.parse(readFileSync(resultFile, "utf8"))
+assert.ok(!error, `${error}\nEvidence: ${evidence}`)
+connection.server.kill()
 if (blocking) {
   assert.match(readFileSync(join(project, "source.js"), "utf8"), /value\s*=\s*0/)
   assert.equal(run("git", ["rev-list", "--all", "--count"], project).trim(), "1")
-} else {
+} else if (remote !== "pr" && remote !== "pr-refs") {
   assert.match(readFileSync(join(project, "source.js"), "utf8"), /value\s*=\s*1/)
   run("node", ["--test", "source.test.js"], project)
   assert.equal(run("git", ["branch", "--format=%(refname:short)"], project).trim(), "main")
 }
 if (issue) {
-  const reads = readFileSync(ghTrace, "utf8").trim().split("\n").map(line => JSON.parse(line))
-  assert.ok(reads.length > 0)
-  assert.ok(reads.every(isIssueRead), "No GitHub writes")
-  assert.ok(!automaticClosing.test(run("git", ["log", "--format=%B"], project)), "No automatic-closing commit text")
+  if (!remote) {
+    const reads = readFileSync(ghTrace, "utf8").trim().split("\n").map(line => JSON.parse(line))
+    assert.ok(reads.length > 0)
+    assert.ok(reads.every(isIssueRead), "No GitHub writes")
+  }
+  assert.ok(!automaticClosing.test(run("git", ["log", "--all", "--format=%B"], project)), "No automatic-closing commit text")
   assert.ok(!readFileSync(join(project, ".foreman.md"), "utf8").includes("Tracker: tasks.md"))
 }
-console.log(`PASS ${issue ? "synthetic issue " : ""}${blocking ? "second blocking review handback" : "approved workflow"}: ${sandbox}`)
+console.log(`PASS ${issue ? "synthetic issue " : ""}${remote ? `(Remote ${remote}) ` : ""}${blocking ? "second blocking review handback" : "approved workflow"}: ${sandbox}`)

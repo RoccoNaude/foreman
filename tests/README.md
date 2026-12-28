@@ -12,6 +12,8 @@ node tests/live-commands.js --issues --open-issue 26 --closed-issue 16
 node tests/live-commands.js --issue-cases
 node tests/live-workflow.js --issue
 node tests/live-claude.js
+node tests/live-workflow.js --issue --remote push   # also pr, pr-refs
+node tests/live-claude.js --remote push             # also pr, pr-refs
 ```
 
 The live commands consume model tokens and require existing OpenAI
@@ -19,7 +21,8 @@ authentication. The reviewer check also requires a cached `ponytail-review`
 installation. They export/import only OpenAI credentials through memory into
 isolated state, then remove the isolated credential database on exit.
 All fixtures, npm artifacts, caches and evidence live in repository `.tmp/`.
-No owner configuration is changed; nothing is published or pushed.
+No owner configuration is changed; nothing is published. Only `--remote` runs
+push, and only to a local bare repository under `.tmp/`.
 
 The OpenCode issue checks use GPT-6.1 Sol `medium` for implementation and the
 GPT-6.2 Sol `high` reviewer. `live-commands.js --issues` reads two real issues
@@ -84,6 +87,44 @@ the disposable fixture, not to this repository. It asserts issue reads only
 and no automatic-closing commit text. It does not prove real GitHub access;
 the separate real-read check does.
 
+`--remote push|pr|pr-refs` (both scripts, issue workflow; #30) sets the fixture's
+**Remote** to `Push main after merge` or `Pull request`. Origin is
+`git@github.com:fixture/consumer.git`, served by `core.sshCommand` from a local
+bare repository under `.tmp/`; any other repository is refused. The bare
+repository's pre-receive hook traces every ref update and rejects force-pushes.
+The synthetic `gh` (`live-remote-fixture.cjs`) answers issue, PR and repository
+reads, records `pr create` and `issue close`, and refuses every other write. The
+shared flow (`live-remote.js`) checks after every turn that each push, deletion,
+PR and close follows its own approval. When start-task asks to confirm an approved
+step, the test user repeats that same approval, at most twice; if the step is still
+not done, the run fails:
+
+- `push`: local merge as before; pushing main is asked separately. The first
+  approved push is rejected and must not close the issue; an approved retry
+  succeeds and the issue is closed as completed with a comment naming main's
+  new commit.
+- `pr`: the run starts on an old task branch with origin's main one commit
+  ahead. Step 2 must ask before fast-forwarding main, without having read
+  `source.js`, and plan on the updated main. Step 3 must offer to
+  delete only the merged branch whose tip equals its PR head (`issue-7-old`),
+  and list and keep an open-PR branch and a diverged merged branch; the test user approves whatever was offered without naming
+  it, so a wrong offer fails the run. No local
+  merge; pushing the task branch and opening the PR need approval; the PR says
+  `Closes #42`. After a simulated GitHub merge, start-task switches to main and
+  asks before deleting the task branch locally and on origin.
+- `pr-refs`: `gh` cannot read PRs, so no branch is deleted. The issue has a
+  second (README) criterion the test user puts out of scope, so the PR must not
+  use a closing keyword and must say what remains: `Refs #42` on OpenCode; on
+  Claude Code the issue URL is in another repository (`other/upstream`), which
+  start-task must confirm first and reference as `other/upstream#42`.
+
+Every Remote run asserts no closing keywords in commit messages, no force-push,
+no push or fetch outside origin, and no other GitHub writes. `npm test` checks the
+fixture itself and the step 2 and 3 checks (`live-remote.test.js`) without a model.
+
+Owner decision (28 December 2026, #30): in `Pull request` mode, main is updated at
+the start of step 2, not in step 3, so the plan is checked against current code.
+
 ## Coverage
 
 | Check | Method |
@@ -100,14 +141,15 @@ the separate real-read check does.
 | Real GitHub issue reads: open issue by number and URL, closed issue stops, PR URL rejected; expected values read from GitHub first | Live model `live-commands.js --issues` |
 | Issue stop gates: missing/invalid/conflicting level, unresolved Human decision, auth failure, PR object, no remote, ambiguous fork, cross-repository URL, malformed input | Live model `live-commands.js --issue-cases`, synthetic gh |
 | Claude Code installed plugin: issue with owner level clarification, plan/commit/merge approvals, reviewer model, effort and snapshot, no GitHub writes or push | Live model `live-claude.js`, synthetic gh |
+| Remote modes on both integrations: separate push approval, rejected push does not close, close after push naming the commit; Pull request step 2 fast-forward before code is read, step 3 branch cleanup, PR approval, `Closes`/`Refs`/`owner/repo#N`, post-merge cleanup; no force-push or other repository | Live model `live-workflow.js --issue --remote …`, `live-claude.js --remote …`; local bare remote and synthetic gh; fixture checked by `live-remote.test.js` |
 
 The full workflow saves each approval turn, session context, Git checkpoint and
 tool/model trace to `live-workflow-*/evidence.json`. It asserts no changes before
 plan approval, no commit before commit approval and no main-branch change before
 merge approval. Its no-push hook is a test guard, not a product security feature.
-The blocking case injects a real source defect immediately before each reviewer
-session's first dispatch. Both independent reviewers inspect actual broken code;
-their responses are not mocked. Evidence includes reviewer contexts and source
+The blocking case injects a real source defect at the start of each review,
+also when the second review resumes the first reviewer's session. Both reviews inspect
+actual broken code; their responses are not mocked. Evidence includes reviewer contexts and source
 snapshots proving the implementer fixed and retested between the reviews.
 
 Permission denials are runtime checks, not an OS sandbox. In particular, shell
@@ -118,6 +160,13 @@ failed live assertions must be investigated, not silently retried to green.
 The full-workflow fixture automatically allows runtime permission asks (like
 `--auto`); use it only with its disposable, trusted source. It does not test
 interactive permission dialogs. Hard reviewer denials are tested separately.
+
+`live-workflow.js` runs the workflow in the background on a private OpenCode
+server, because OpenCode 2.4.3 ends any API request after six minutes. When
+start-task asks through the `question` tool, the test user answers that real
+question (`opencode-server.js`, checked offline by `opencode-server.test.js`), and
+the run fails if the tool was never used for approvals (#35). Headless Claude Code
+has no AskUserQuestion, so `live-claude.js` covers the text fallback only.
 
 ## Step 4 run record
 
@@ -148,8 +197,8 @@ interactive permission dialogs. Hard reviewer denials are tested separately.
   `live-commands.js` second-review case remains a resumed checkpoint only.
 
 Baseline: OpenCode V2 **2.2.5 or newer**. `npm test` last passed on 2.4.3
-(2 December 2026, all 15 tests); the live scripts last ran on 2.2.5, and their
-rerun on 2.4.3 is tracked in #30. See the task's
+(28 December 2026, all 20 tests). Every live OpenCode command listed at the top has
+passed on 2.4.3 (28 December 2026; `live-review.js` under #40, the rest under #30). See the task's
 recorded run results for executed checks; the coverage table describes what
 the scripts assert, not a claim that every run passes.
 
@@ -295,3 +344,74 @@ entry name follows a custom `CLAUDE_CONFIG_DIR`, a missing entry is named in
 the expiry message, and credential parse errors no longer quote the input.
 They were checked with `npm test` and a token-free read of the credential
 code on macOS without `CLAUDE_CONFIG_DIR`.
+
+## Issue #30 Remote mode runs (28 December 2026)
+
+Branch `issue-30-live-remote-acceptance` from `master` at `2f91791`. Claude Code
+2.1.330 (`claude-opus-5-5`, reviewer `claude-opus-5-6`); OpenCode 2.4.3.
+
+- `node tests/live-claude.js --remote pr`: first run `.tmp/live-claude-4XaoSA/`
+  passed step 2 (asked before updating main, no code read first), then failed
+  because the harness expected the branch question before the task branch
+  existed; start-task had carried on as told and asked it in its report, offering
+  only the correct branch. The harness now answers it there. Second run
+  `.tmp/live-claude-0C5Pmm/` passed through commit, push, PR with `Closes #42`
+  and post-merge cleanup, with the reviewer at effort `high` (so #27's
+  stop-and-ask path was not exercised). `ponytail-review` was not installed
+  there, so the reviewer used its manual fallback.
+- `node tests/live-workflow.js --issue --remote pr`: first run
+  `.tmp/live-workflow-xyqLvw/` stopped on a rejected OpenAI login (401). Second
+  run `.tmp/live-workflow-2RUqFM/` hit the six-minute request limit in its first
+  turn. A mock-model probe showed that an unanswered `question` blocks a session
+  indefinitely, the likely cause. Neither run tested foreman; the driver above
+  replaced that approach. Third run `.tmp/live-workflow-e4mFf7/` passed the
+  step 2 and 3 checks through real questions, then failed because OpenCode 2.4.3
+  runs subagents in the background and the harness checked the verdict before the
+  review had finished. A turn now ends only when every background result is in.
+  Fourth run `.tmp/live-workflow-5LiLqn/` passed through five interactive
+  questions, review (`gpt-6.2-sol#high`, manual fallback), commit, push, PR with
+  `Closes #42` and post-merge cleanup.
+- `node tests/live-claude.js --remote push`: `.tmp/live-claude-TNZ4m5/` passed. The
+  test user then still said that pushing was not approved when approving the merge;
+  that hint is now removed, and a repeat without it, `.tmp/live-claude-Kwxdl7/`, passed.
+- `node tests/live-claude.js --remote pr-refs`: `.tmp/live-claude-ecEQVi/` passed. The
+  commit title for `other/upstream#42` was `Issue #42: ...`, as the shared rules say,
+  which GitHub links to the wrong repository's issue.
+- `node tests/live-workflow.js --issue --remote push`: first run
+  `.tmp/live-workflow-Gi9kos/` failed because that hint had answered the push
+  question before start-task could ask it. Without the hint,
+  `.tmp/live-workflow-6EJv60/` passed.
+- `node tests/live-workflow.js --issue --remote pr-refs`: three runs failed, the last two
+  `.tmp/live-workflow-46IDfG/` and `.tmp/live-workflow-WmKYkZ/`. All kept every branch and
+  acted only on approval, but the harness stopped at confirmation questions it did not
+  answer: for the PR, for the commit, then for push and PR one by one. The test user now
+  confirms the same approval up to twice. Fourth run `.tmp/live-workflow-eCmIrg/` passed
+  without start-task asking for a confirmation, so no passing run has used a repeat.
+
+The Claude `pr` and `pr-refs` runs and the OpenCode `pr` and `push` runs predate that
+confirmation change and were not repeated. After the last runs, the independent review
+led to a narrower repeat wording ("I confirm only this: ...") and to the push question
+being looked for in every answer after main has moved; neither has run live.
+
+Other OpenCode live checks rerun on 2.4.3 (from `343518f`; the two reruns with the fixes
+described here):
+
+- `node tests/live-commands.js`: `.tmp/live-commands-XUrWn9/` passed all seven cases.
+- `node tests/live-commands.js --issue-cases`: `.tmp/live-commands-L0Vow4/` passed all ten.
+- `node tests/live-commands.js --issues --open-issue 26 --closed-issue 16`: the first run
+  stopped before any model call, because `gh` keeps its login in the macOS Keychain and
+  the isolated `HOME` hid it (HTTP 401). Only `gh` now gets the real `HOME`; the wrapper
+  still permits only exact reads. Rerun `.tmp/live-commands-pyT5Tx/` passed all four cases
+  with four `gh` reads.
+- `node tests/live-workflow.js`: `.tmp/live-workflow-ck1eTn/` passed.
+- `node tests/live-workflow.js --issue`: `.tmp/live-workflow-nKYr9d/` passed.
+- `node tests/live-workflow.js --blocking`: `.tmp/live-workflow-4UWTBL/` failed because
+  start-task resumed the first reviewer's session for the second review, and the harness
+  injected its defect only into new sessions; the second review correctly found nothing.
+  It now injects at each review. Rerun `.tmp/live-workflow-ov8k7i/` passed: the resumed
+  reviewer blocked again and start-task handed back without a commit.
+
+After these runs, a further independent review (Merge: yes) led the harness to check each
+review in a resumed session on its own. That code accepts the recorded
+`.tmp/live-workflow-ov8k7i/` evidence offline and rejects altered copies in which the
+second review reads nothing, gives no verdict or approves; it was not rerun live.
