@@ -81,7 +81,7 @@ export default { id: "workflow-fixture", async setup(ctx) {
     trace.push({agent:event.agent,model:event.model})
     if (event.agent === "foreman-reviewer") {
       reviewers.add(event.sessionID)
-      // Per dispatch, not per session: the second review may resume the first reviewer's session.
+      // Per dispatch, not per session: a wrongly resumed reviewer must still get a defect, then fail the two-session check.
       if (${blocking} && injections.length < dispatches()) {
         const source = ${JSON.stringify(join(project, "source.js"))}
         const before = readFileSync(source, "utf8")
@@ -155,8 +155,9 @@ export default { id: "workflow-fixture", async setup(ctx) {
     writeFileSync(${JSON.stringify(evidence)}, JSON.stringify({turns,trace,injections,reviews},null,2))
     if (${blocking}) {
       assert.equal(dispatches(), 2, "Exactly two reviews, no third review or delegation")
+      assert.equal(reviewers.size, 2, "The second review must start a new reviewer session")
       assert.equal(injections.length, 2, "Both reviews must start on a real defect")
-      assert.equal(reviews.length, 2, "Both reviews must be checked, also in one resumed session")
+      assert.equal(reviews.length, 2, "Both reviews must be checked")
       for (const injection of injections) assert.match(injection.before, /value\\s*=\\s*1/, "Implementation must fix the defect before each review")
       const between = trace.slice(injections[0].toolIndex, injections[1].toolIndex)
       const parts = turns.at(-1).context.filter(m => m.type === "assistant").flatMap(m => m.content || [])

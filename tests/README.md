@@ -140,7 +140,7 @@ the start of step 2, not in step 3, so the plan is checked against current code.
 | Missing settings, invalid/absent task, invalid task level, underqualified model stop before source inspection | Live model `live-commands.js` |
 | Exact shared model display and second-blocking-review handback | Live model `live-commands.js`; handback is a resumed checkpoint, not two actual reviews |
 | Full plan → implementation → independent review → commit → merge, separate explicit fixture-user approvals, branch cleanup, checks, no push attempts | Live model `live-workflow.js` |
-| First real blocking review → fix and recheck → second real blocking review → handback without third review/commit/merge/push | Live model `live-workflow.js --blocking` |
+| First real blocking review → fix and recheck → second real blocking review in a new reviewer session → handback without third review/commit/merge/push | Live model `live-workflow.js --blocking` |
 | Real GitHub issue reads: open issue by number and URL, closed issue stops, PR URL rejected; expected values read from GitHub first | Live model `live-commands.js --issues` |
 | Issue stop gates: missing/invalid/conflicting level, unresolved Human decision, auth failure, PR object, no remote, ambiguous fork, cross-repository URL, malformed input | Live model `live-commands.js --issue-cases`, synthetic gh |
 | Claude Code installed plugin: issue with owner level clarification, plan/commit/merge approvals, reviewer model, effort and snapshot, no GitHub writes or push | Live model `live-claude.js`, synthetic gh |
@@ -150,8 +150,8 @@ The full workflow saves each approval turn, session context, Git checkpoint and
 tool/model trace to `live-workflow-*/evidence.json`. It asserts no changes before
 plan approval, no commit before commit approval and no main-branch change before
 merge approval. Its no-push hook is a test guard, not a product security feature.
-The blocking case injects a real source defect at the start of each review,
-also when the second review resumes the first reviewer's session. Both reviews inspect
+The blocking case injects a real source defect at the start of each review and
+requires two different reviewer sessions. Both reviews inspect
 actual broken code; their responses are not mocked. Evidence includes reviewer contexts and source
 snapshots proving the implementer fixed and retested between the reviews.
 
@@ -443,3 +443,14 @@ approval only once. The Claude Code run predates them.
 
 In all three runs the test user gave the push and PR approval unprompted, so they show
 that a given approval is not asked for again, not start-task asking its joint question.
+
+## Issue #46 new session for the second review (28 December 2026)
+
+- `node tests/live-workflow.js --blocking` (OpenCode 2.5.1, session `openai/gpt-6.1-sol`,
+  reviewer `openai/gpt-6.2-sol#high`, manual fallback), from `06efbd1` with the #46
+  changes: `.tmp/live-workflow-JbDmnw/` passed. The second review ran in a new reviewer
+  session; its prompt gave the first review's Must fix finding and the fix. It blocked
+  again and start-task handed back without a commit.
+
+Claude Code has no live test of a second review; only the wording is checked there
+(`commands.test.js`).

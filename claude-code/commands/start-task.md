@@ -91,8 +91,12 @@ needs my explicit approval.
    whether to review at the agent's default effort or switch to a host
    that exposes `effort`. If
    the review has Must fix findings: fix them on the branch, verify
-   again, and run the reviewer once more; if that second review still
-   has one, stop and hand it to me. Findings that can wait: add them to
+   again, and run the reviewer once more. Start this second review
+   yourself from this chat, always in a new reviewer session
+   (a new Agent call; never continue the first one with SendMessage).
+   Give it everything the first review was given, plus the first review's
+   Must fix findings and what you changed for each. If that second review
+   still has one, stop and hand it to me. Findings that can wait: add them to
    the tracker as the next free ID, in the matching list under **Open
    findings** (never a new block per review), with a **Model** line and
    source "review of <id>"; with no tracker, list them for me. Never add them
