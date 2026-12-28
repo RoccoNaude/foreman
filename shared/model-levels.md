@@ -150,19 +150,16 @@ Tested 4 November 2026 on **2.2.5**, including an installed tarball in isolated
 global and project-local configurations. The independent reviewer used
 `openai/gpt-6.1-sol#high` under a cheaper parent. A pre-dispatch guard blocks
 model/provider/variant substitution instead of silently inheriting the parent.
-Supported: 2.2.5 or newer. On 2 December 2026 the automated tests (installed
-tarball, reviewer pin, pre-dispatch guard, permissions) also passed on
-**2.4.3**; live acceptance there is pending. The reviewer pin moved to
-`openai/gpt-6.2-sol#high` on 28 December 2026; `tests/live-review.js`
-(available, unavailable, failed and empty review) passed with it on 2.4.3.
+Supported: 2.2.5 or newer. The reviewer pin moved to
+`openai/gpt-6.2-sol#high` on 28 December 2026.
 
 `ponytail-review` is the **primary** review path and is installed separately.
 Only absence from the skill registry allows a disclosed complete manual fallback;
 a present skill that fails to load or execute blocks approval. Installed tests
 cover both paths, uncommitted/untracked defects, empty reviews, permissions,
 approval boundaries and two real blocking reviews followed by handback. See
-[`tests/README.md`](../tests/README.md) in the repository for coverage and evidence
-(tests are not packaged). Versions after 2.4.3 are unverified.
+[`tests/README.md`](../tests/README.md) in the repository for coverage, evidence
+and the versions tested (tests are not packaged).
 
 The reviewer denies edits and delegation; shell checks require permission.
 Permissions are not an OS sandbox, and shell commands can write. Plan, commit,
