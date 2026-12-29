@@ -235,6 +235,7 @@ test("push follows the Remote setting in both workflows and the settings templat
     "Ask one question: merge the PR now, or leave it for me to merge on GitHub",
     "Name the merge method (the repository's default if allowed, else one it allows)",
     "Once I approve, repeat those checks, then run `gh pr merge <number> --repo <owner/repo> --<method> --match-head-commit <reviewed tip>`",
+    "Fixed approval text: the question whether to merge the PR, also after a recheck, must contain ``Approve `gh pr merge <number> --<method>`?``, and the question whether to push the main branch must contain ``Approve `git push <remote> <main branch>`?``, word for word with the real values filled in. Explanation and the other options may surround it. Use it only when asking, never in a report. The merge command you run keeps `--repo` and `--match-head-commit`",
     "Never use `--admin`, `--auto` or `--delete-branch`; never bypass branch protection, failing or pending checks, or required reviews",
     "If the PR cannot be merged, say why and leave it open",
     "After a merge I approved here, and only once `gh` shows it merged, switch to the main branch and fast-forward it from its remote (never rebase or force), before the branch question. If I merged on GitHub, do not fast-forward without asking",
