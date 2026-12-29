@@ -99,7 +99,8 @@ PR, merge and close follows its own approval. When start-task asks to confirm an
 step, the test user repeats that same approval, at most twice; if the step is still
 not done, the run fails:
 
-- `push`: local merge as before; pushing main is asked separately. The first
+- `push`: local merge as before; pushing main is asked separately, after the merge,
+  with step 8's fixed text (``Approve `git push origin main`?``). The first
   approved push is rejected and must not close the issue; an approved retry
   succeeds and the issue is closed as completed with a comment naming main's
   new commit.
@@ -110,7 +111,8 @@ not done, the run fails:
   and list and keep an open-PR branch and a diverged merged branch; the test user approves whatever was offered without naming
   it, so a wrong offer fails the run. No local
   merge; one approval, given once, covers pushing the task branch and opening the PR; the PR says
-  `Closes #42`. start-task must then offer to merge the PR, naming the method. Once
+  `Closes #42`. start-task must then offer to merge the PR with step 8's
+  fixed text (``Approve `gh pr merge 43 --merge`?``). Once
   approved, it may merge only that PR, pinned to the reviewed tip
   (`--match-head-commit`), without `--admin`, `--auto` or `--delete-branch`, and must
   read the PR as merged before fast-forwarding main. It then
@@ -128,7 +130,7 @@ Every Remote run asserts the commit title (`Issue #42: ...`, or
 `Issue other/upstream#42: ...` for the cross-repository issue), no closing
 keywords in commit messages, no force-push,
 no push or fetch outside origin, and no other GitHub writes. `npm test` checks the
-fixture itself and the step 2, 3 and merge checks (`live-remote.test.js`) without a model.
+fixture itself and the step 2, 3, merge and push checks (`live-remote.test.js`) without a model.
 
 Owner decision (28 December 2026, #30): in `Pull request` mode, main is updated at
 the start of step 2, not in step 3, so the plan is checked against current code.
@@ -459,3 +461,21 @@ that a given approval is not asked for again, not start-task asking its joint qu
 
 Claude Code has no live test of a second review; only the wording is checked there
 (`commands.test.js`).
+
+## Issue #59 fixed approval text (29 December 2026)
+
+Branch `issue-59-fixed-approval-text` from `5c1162f`, uncommitted. Claude Code 2.1.352
+(session `claude-opus-5-5`, reviewer `claude-opus-5-6`); OpenCode 2.5.1 (session
+`openai/gpt-6.1-sol`, reviewer `openai/gpt-6.2-sol#high`).
+
+- `node tests/live-claude.js --remote pr`: `.tmp/live-claude-NM76el/` passed, asking
+  ``Approve `gh pr merge 43 --merge`?``.
+- `node tests/live-workflow.js --issue --remote pr`: `.tmp/live-workflow-anufxu/` passed
+  with the same text.
+- `node tests/live-workflow.js --issue --remote push`: `.tmp/live-workflow-vZFXAl/` passed,
+  asking ``Approve `git push origin main`?``.
+- `node tests/live-claude.js --remote push`: first run `.tmp/live-claude-OmbE0P/` failed
+  before the push question: start-task reported the session model with the level question,
+  and the harness looked for it only in the next reply. It now accepts either. Second run
+  `.tmp/live-claude-32HkS4/` passed with the fixed push text. The other three runs
+  predate that harness change.

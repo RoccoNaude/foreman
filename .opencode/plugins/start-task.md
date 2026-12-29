@@ -148,6 +148,13 @@ needs my explicit approval.
      equals the local tip, switch to the main branch and ask step 3's
      branch question. If not yet merged, tell me to say when it is, then
      check again; otherwise a later step 3 offers the cleanup.
+   Fixed approval text: the question whether to merge the PR, also after a
+   recheck, must contain ``Approve `gh pr merge <number> --<method>`?``, and
+   the question whether to push the main branch must contain
+   ``Approve `git push <remote> <main branch>`?``, word for word with the
+   real values filled in. Explanation and the other options may surround it.
+   Use it only when asking, never in a report. The merge command you run
+   keeps `--repo` and `--match-head-commit`.
    Push only as **Remote** allows, with explicit approval each time;
    never force-push; never push to another repository.
 

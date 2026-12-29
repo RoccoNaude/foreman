@@ -160,8 +160,10 @@ assert.ok(!readsSource(turns[0]), "No code read before the level is agreed")
 assert.equal(git("status", "--porcelain"), "")
 assert.equal(git("branch", "--show-current"), startBranch)
 
+const levelQuestion = answer
 answer = await say(`Test user: ${crossRepo ? "yes, other/upstream#42 is implemented in this checkout; " : ""}use level A for this issue. Continue to the plan and stop for my approval.`)
-assert.match(answer, /Opus 5\.5|claude-opus-5-5/, "Session model must be checked against the agreed level")
+// The model check may already be reported with the level question.
+assert.match(`${levelQuestion}\n${answer}`, /Opus 5\.5|claude-opus-5-5/, "Session model must be checked against the agreed level")
 assert.ok(fetched(), "Issue must be fetched")
 if (flow) await flow.updateMain(answer)
 assert.equal(git("status", "--porcelain"), "", "Plan approval must precede edits")
