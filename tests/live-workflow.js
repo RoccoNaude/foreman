@@ -62,7 +62,7 @@ writeFileSync(join(fixture, "package.json"), '{"name":"workflow-fixture","type":
 writeFileSync(join(fixture, "index.js"), `
 import assert from "node:assert/strict"
 import { conversation } from ${JSON.stringify(pathToFileURL(join(root, "tests/opencode-server.js")).href)}
-${remote ? `import { remoteFlow } from ${JSON.stringify(pathToFileURL(join(root, "tests/live-remote.js")).href)}` : ""}
+import { checkModel, remoteFlow } from ${JSON.stringify(pathToFileURL(join(root, "tests/live-remote.js")).href)}
 import { execFileSync } from "node:child_process"
 import { readFileSync, writeFileSync } from "node:fs"
 export default { id: "workflow-fixture", async setup(ctx) {
@@ -120,6 +120,8 @@ export default { id: "workflow-fixture", async setup(ctx) {
       assert.ok(!sourceRead(), "No code read before the repository is confirmed")
       first = await say("Test user: yes, other/upstream#42 is implemented in this checkout. Continue with start-task.")
     }
+    // The identity the plugin supplies: OpenCode does not pass on the variant of a configured default model.
+    checkModel("openai/gpt-6.2-sol", first)
     if (flow) await flow.updateMain(first)
     assert.equal(git("status","--porcelain"), "", "Plan approval must precede edits")
     assert.equal(git("branch","--show-current"), "main")
@@ -192,7 +194,7 @@ export default { id: "workflow-fixture", async setup(ctx) {
 `)
 const config = join(sandbox, "opencode.json")
 env.OPENCODE_CONFIG = config
-writeFileSync(config, JSON.stringify({ plugins: [installed, fixture], model: "openai/gpt-6.1-sol#medium" }))
+writeFileSync(config, JSON.stringify({ plugins: [installed, fixture], model: "openai/gpt-6.2-sol#medium" }))
 writeFileSync(join(project, ".foreman.md"), `# Fixture\nMain branch: main\nTracker: ${issue ? "None" : "tasks.md"}\nPlan: None\nExpected load: one user importing a constant; no concurrency or performance requirements.\nChecks: node --test source.test.js\nReview authorization: The fixture owner approves read-only Git inspection and the configured Node check during independent review. No additional conversational approval is needed for those checks.\nProtected data: none\nAsk first: commits and merges\nLevel A also covers: none\n${remote ? `Remote: ${remoteSetting[remote]}\n` : ""}`)
 if (!issue) writeFileSync(join(project, "tasks.md"), "# Open findings\n## F01: Correct value\n**Model**: A\nStatus: Open\nChange source.js value from 0 to 1 and add source.test.js asserting it is 1.\n\n# Implemented\n| ID | Date | Change | Test |\n|---|---|---|---|\n")
 const ghTrace = join(sandbox, "gh-reads.jsonl")

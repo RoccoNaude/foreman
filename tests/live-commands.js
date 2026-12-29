@@ -150,7 +150,7 @@ export default { id: "command-fixture", async setup(ctx) {
 } }
 `)
   writeFileSync(join(project, "opencode.json"), JSON.stringify({
-    plugins: [installed, fixture], model: scenario === "model" ? "openai/gpt-6-luna" : "openai/gpt-6.1-sol#medium",
+    plugins: [installed, fixture], model: scenario === "model" ? "openai/gpt-6-luna" : "openai/gpt-6.2-sol#medium",
     permissions: [{ action: "*", resource: "*", effect: "deny" },
       { action: "external_directory", resource: `${installed}/shared*`, effect: "allow" },
       ...["read", "glob", "grep", ...(issues ? ["shell"] : [])].map(action => ({ action, resource: "*", effect: "allow" }))],

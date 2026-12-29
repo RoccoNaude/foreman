@@ -24,7 +24,7 @@ All fixtures, npm artifacts, caches and evidence live in repository `.tmp/`.
 No owner configuration is changed; nothing is published. Only `--remote` runs
 push, and only to a local bare repository under `.tmp/`.
 
-The OpenCode issue checks use GPT-6.1 Sol `medium` for implementation and the
+The OpenCode checks configure the session as GPT-6.2 Sol `medium`, with the
 GPT-6.2 Sol `high` reviewer. `live-commands.js --issues` reads two real issues
 in the checkout's own GitHub repository (taken from its `origin` remote, so a
 fork tests itself) through authenticated `gh`: an open one by number and URL
@@ -67,11 +67,14 @@ missing; elsewhere it reads the file. Credentials are never written, printed or
 logged. On a pass it asserts the Keychain entry's modification date is
 unchanged (not changed or deleted by the run). The isolated Claude Code uses its
 own `CLAUDE_CONFIG_DIR`, so its Keychain entry name differs from the owner's. It drives `/foreman:start-task` with `claude -p --model
-claude-opus-5-5 --effort medium` and `--resume` per turn, against a synthetic
+claude-opus-5-6 --effort medium` and `--resume` per turn, against a synthetic
 issue with **no** `Model:` line: start-task must ask for the level, the test
-user answers A, then approves plan, commit and merge in separate turns. It
+user answers A, then approves plan, commit and merge in separate turns. The reply
+to that answer must hold step 1's fixed line (``Model check: level A, session model
+`claude-opus-5-6`: qualifies.``), and the level question must not. It
 asserts no edits before plan approval, no commit or merge without its approval,
-one `foreman:reviewer` call on Opus 5.6 (effort `high`; if the host exposes no
+one `foreman:reviewer` call on Opus 5.6 (the session's model too, so a pass does not
+prove the reviewer's own pin, which `commands.test.js` checks; effort `high`; if the host exposes no
 Agent `effort`, start-task must first ask, the test user approves the default
 effort, and the unset effort must be disclosed; see #27) whose prompt includes the issue URL, title, body, level and
 clarification, a `Merge: yes` verdict,
@@ -84,7 +87,9 @@ checks and independent reviewer are real. It exercises issue-only settings,
 branch naming, supplied reviewer snapshot, local completion and separate
 fixture-owner approvals through commit/merge. Those approvals apply only to
 the disposable fixture, not to this repository. It asserts issue reads only
-and no automatic-closing commit text. It does not prove real GitHub access;
+and no automatic-closing commit text. Like every `live-workflow.js` run, it needs
+step 1's fixed model check line, naming `openai/gpt-6.2-sol`, before the plan is approved
+(the plugin supplies no variant for the configured `openai/gpt-6.2-sol#medium`). It does not prove real GitHub access;
 the separate real-read check does.
 
 `--remote push|pr|pr-refs` (both scripts, issue workflow; #30) sets the fixture's
@@ -479,3 +484,18 @@ Branch `issue-59-fixed-approval-text` from `5c1162f`, uncommitted. Claude Code 2
   and the harness looked for it only in the next reply. It now accepts either. Second run
   `.tmp/live-claude-32HkS4/` passed with the fixed push text. The other three runs
   predate that harness change.
+
+## Issue #61 fixed model check (29 December 2026)
+
+Branch `issue-61-fixed-model-check` from `1ac204d`, uncommitted. Claude Code 2.1.352
+(reviewer `claude-opus-5-6`); OpenCode 2.5.1 (reviewer `openai/gpt-6.2-sol#high`).
+
+- `node tests/live-workflow.js --issue`: first run `.tmp/live-workflow-JSzTSd/`, session
+  `openai/gpt-6.1-sol`, failed because the harness expected `#medium`. start-task had reported
+  the identity the plugin supplied, which has no variant; the harness now expects that.
+  Second run `.tmp/live-workflow-s1rP4E/` passed on `openai/gpt-6.2-sol`.
+- `node tests/live-claude.js`: `.tmp/live-claude-5ZV7Hh/` passed on `claude-opus-5-5`,
+  and `.tmp/live-claude-cmdGlu/` on `claude-opus-5-6`, the session model from now on.
+
+`live-commands.js` also moved to GPT-6.2 Sol but was not rerun. The `F01`, `--blocking` and
+`--remote` runs were not repeated with the fixed model check.
