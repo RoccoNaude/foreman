@@ -43,6 +43,12 @@ needs my explicit approval.
      models that qualify. Unknown aliases and Fast/Ultrafast variants
      are not qualified. Do not pin or switch the implementation model;
      ask me to select a qualifying model and resume.
+   - Fixed model check text: once the level is known and the session model
+     qualifies, report
+     ``Model check: level <level>, session model `<model ID>`: qualifies.``,
+     word for word with the real values filled in and the model ID exactly
+     as the session states it. Report it only after that comparison, never
+     together with the question for a missing level.
    - If the table's "Last checked" date is over 31 days old, say so in
      one line and carry on.
 2. **Check and plan.** With **Remote** `Pull request`, update the main

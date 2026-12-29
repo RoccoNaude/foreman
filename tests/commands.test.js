@@ -116,6 +116,8 @@ test("issue references and notes reach the shared policy unchanged; local inputs
   assert.ok(claude.replace(/\s+/g, " ").includes("If the Agent tool has no `effort` parameter, say so in the reviewer prompt and in your report; for a level A task, first stop and ask me"))
   for (const text of [claude, prompts[0].text]) {
     assert.match(text, /Tracker and Plan may both be `None`/)
+    // #61: the live checks look for this exact line.
+    assert.ok(text.replace(/\s+/g, " ").includes("Fixed model check text: once the level is known and the session model qualifies, report ``Model check: level <level>, session model `<model ID>`: qualifies.``, word for word with the real values filled in and the model ID exactly as the session states it. Report it only after that comparison, never together with the question for a missing level."))
     assert.match(text, /For local tasks, a file the\s+settings mark `None` also stops/)
     assert.match(text, /snapshot and\s+clarifications/)
     assert.match(text, /Issue #42: <what changed>/)
@@ -161,6 +163,8 @@ test("shared issue instructions cover input, access, model and remote-write boun
     "Never bypass branch protection, failing or pending checks, or required reviews; if it cannot be merged, say why and leave it open",
     "After a merge the owner approved here, and only once `gh` shows it merged, fast-forward the main branch (that approval covers it). If the owner merged on GitHub, do not fast-forward without asking. Either way, once merged, ask whether to delete the task branch",
   ]) assert.ok(policy.includes(requirement), requirement)
+  // The live Claude session runs on the same model, so only this catches a lost reviewer pin.
+  assert.match(readFileSync(new URL("../claude-code/agents/reviewer.md", import.meta.url), "utf8"), /^model: claude-opus-5-6$/m)
   for (const path of ["../claude-code/agents/reviewer.md", "../.opencode/plugins/reviewer.md"]) {
     const reviewer = readFileSync(new URL(path, import.meta.url), "utf8")
     assert.match(reviewer, /shared\/github-issues.md|\$SHARED\/github-issues.md/)

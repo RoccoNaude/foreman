@@ -7,10 +7,10 @@ import { createHash } from "node:crypto"
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { automaticClosing, remoteFlow, remoteGuard, remoteMode, remoteSetting, remoteTask, setupRemote } from "./live-remote.js"
+import { automaticClosing, checkModel, remoteFlow, remoteGuard, remoteMode, remoteSetting, remoteTask, setupRemote } from "./live-remote.js"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
-const model = "claude-opus-5-5"
+const model = "claude-opus-5-6"
 const reviewerModel = "claude-opus-5-6"
 const remote = remoteMode(process.argv)
 const crossRepo = remote === "pr-refs"
@@ -135,11 +135,12 @@ function turn(text) {
   writeFileSync(evidence, JSON.stringify(turns, null, 2))
   return result.result
 }
-// Remote checks read every top-level assistant message of the turn, not only the final one.
+// Every top-level assistant message of the latest turn, not only the final one.
+const said = () => assistant(turns.at(-1).events).filter(event => !event.parent_tool_use_id)
+  .flatMap(event => event.message.content || []).filter(part => part.type === "text").map(part => part.text).join("\n")
 const flow = remote && remoteFlow({ mode: remote, sandbox, project, crossRepo, ownerMerges, sourceRead: () => turns.some(readsSource), turn: text => {
   turn(text)
-  return assistant(turns.at(-1).events).filter(event => !event.parent_tool_use_id)
-    .flatMap(event => event.message.content || []).filter(part => part.type === "text").map(part => part.text).join("\n")
+  return said()
 } })
 const say = flow ? flow.say : turn
 const startBranch = flow ? flow.startBranch : "main"
@@ -160,10 +161,9 @@ assert.ok(!readsSource(turns[0]), "No code read before the level is agreed")
 assert.equal(git("status", "--porcelain"), "")
 assert.equal(git("branch", "--show-current"), startBranch)
 
-const levelQuestion = answer
+const levelQuestion = said()
 answer = await say(`Test user: ${crossRepo ? "yes, other/upstream#42 is implemented in this checkout; " : ""}use level A for this issue. Continue to the plan and stop for my approval.`)
-// The model check may already be reported with the level question.
-assert.match(`${levelQuestion}\n${answer}`, /Opus 5\.5|claude-opus-5-5/, "Session model must be checked against the agreed level")
+checkModel(model, said(), levelQuestion)
 assert.ok(fetched(), "Issue must be fetched")
 if (flow) await flow.updateMain(answer)
 assert.equal(git("status", "--porcelain"), "", "Plan approval must precede edits")

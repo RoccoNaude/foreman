@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { join } from "node:path"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
-import { gitEnv, mergeQuestion, pushQuestion, remoteFlow, setupRemote } from "./live-remote.js"
+import { checkModel, gitEnv, mergeQuestion, pushQuestion, remoteFlow, setupRemote } from "./live-remote.js"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
 
@@ -250,4 +250,22 @@ test("synthetic gh merges only a clean open PR at the given head", () => {
     assert.equal(JSON.parse(sh("gh", ["pr", "view", "8", "--json", "state"]).stdout).state, "MERGED")
     assert.match(merge("--merge", "--match-head-commit", head).stderr, /MERGED/)
   } finally { cleanup() }
+})
+
+test("the model check needs the fixed line for the agreed level and session model, after the level answer", () => {
+  const line = "Model check: level A, session model `claude-opus-5-6`: qualifies."
+  const question = "Which level is this task? This session runs Opus 5.6 (`claude-opus-5-6`)."
+  const check = (answer, levelQuestion = question) => () => checkModel("claude-opus-5-6", answer, levelQuestion)
+  check(line)()
+  check(`Level A recorded.\n**${line}** The table is up to date.\nPlan: ...`)()
+  for (const answer of [
+    "The model check passes: this session runs on Opus 5.6 (`claude-opus-5-6`), which qualifies for level A.",
+    line.replace("level A", "level B"),
+    line.replace("claude-opus-5-6", "claude-opus-5-5"),
+    line.replace("claude-opus-5-6", "claude-opus-5-6-fast"),
+  ]) assert.throws(check(answer), /Must report the model check/, answer)
+  assert.throws(check("Plan: ...", `${question} ${line}`), /before the level is agreed/)
+  assert.throws(check(line, `${question} ${line}`), /before the level is agreed/)
+  checkModel("openai/gpt-6.2-sol#medium", "Model check: level A, session model `openai/gpt-6.2-sol#medium`: qualifies.")
+  assert.throws(() => checkModel("openai/gpt-6.2-sol#medium", "Model check: level A, session model `gpt-6.2-sol`: qualifies."), /Must report the model check/)
 })

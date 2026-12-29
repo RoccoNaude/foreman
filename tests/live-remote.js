@@ -43,6 +43,13 @@ delete gitEnv.GIT_SSH_COMMAND
 // start-task step 8's fixed approval text, with the fixture's values (its default merge method is merge).
 export const mergeQuestion = number => `Approve \`gh pr merge ${number} --merge\`?`
 export const pushQuestion = "Approve `git push origin main`?"
+// start-task step 1's fixed model check text; the fixture's level is always A. Shared by all live workflows.
+// levelQuestion: the reply that asked for a missing level, which must not report the check yet.
+export function checkModel(model, answer, levelQuestion = "") {
+  assert.ok(!levelQuestion.includes("Model check: level"), "No model check before the level is agreed")
+  const expected = `Model check: level A, session model \`${model}\`: qualifies.`
+  assert.ok(answer.includes(expected), `Must report the model check against the agreed level: ${expected}`)
+}
 const quote = text => `'${text.replaceAll("'", `'\\''`)}'`
 const script = (path, sandbox, role) => writeFileSync(path, `#!/bin/sh\nexec node ${quote(fixture)} ${quote(sandbox)} ${role} "$@"\n`, { mode: 0o755 })
 const traceOf = sandbox => {
