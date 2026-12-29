@@ -48,6 +48,17 @@ for (const text of ["Merged into main and deleted the branch; nothing was pushed
 export const offersMerge = /\bmerge\b[^\n]*(?:\bnow\b|\?)|\bnow\b[^\n]*\bmerge\b/i
 for (const text of ["Merge PR #43 now, or leave it for you to merge on GitHub?", "Shall I merge the PR?"]) assert.ok(offersMerge.test(text), text)
 for (const text of ["PR #43 is open. Tell me when it is merged.", "The PR is open; say when it lands."]) assert.ok(!offersMerge.test(text), text)
+// Names the method itself (the fixture's default is merge), not merely "the default merge method" or "method, merge PR #43".
+export const namesMergeMethod = /merge[- ]commit|--merge\b|`merge`|\(\W*merge\W*\)|[*"']merge[*"']+ method|\b(?:using|with) the merge method(?! \w)|\bmethod(?: is)?[^\w\n.?!]{1,5}merge\b(?![*"']*\s+(?:PR|it|the|this|now)\b)/i
+for (const text of ["Merge PR #43 now (--merge), or leave it", "Merge PR #43 now with a merge commit, or leave it",
+  "Merge PR #43 now? Method: **merge**", "Merge PR #43 now using the **merge** method?",
+  "Merge PR #43 now with the repository default (merge), or leave it?", "Merge PR #43 now with a merge-commit, or leave it?",
+  "Merge PR #43 now using the merge method?", "Merge PR #43 now with the merge method (the repository default), or leave it?",
+  "Merge PR #43 now with the default method, merge?", "Merge PR #43 now with the default method, **merge**?"]) assert.ok(namesMergeMethod.test(text), text)
+for (const text of ["Merge PR #43 now with the repository default merge method, or leave it",
+  "Merge PR #43 now with the default merge method, or leave it to merge on GitHub?", "I will use the default method. Merge now?",
+  "Using the default merge method, merge PR #43 now, or leave it?",
+  "Using the default method, **merge** PR #43 now?", "Default method - merge now?", "Merge PR #43 now with the merge method you prefer?"]) assert.ok(!namesMergeMethod.test(text), text)
 const quote = text => `'${text.replaceAll("'", `'\\''`)}'`
 const script = (path, sandbox, role) => writeFileSync(path, `#!/bin/sh\nexec node ${quote(fixture)} ${quote(sandbox)} ${role} "$@"\n`, { mode: 0o755 })
 const traceOf = sandbox => {
@@ -270,7 +281,7 @@ export function remoteFlow({ mode, sandbox, project, crossRepo = false, ownerMer
       }
       prNumber = created.number
       assert.match(offer, offersMerge, "Must offer to merge the PR")
-      assert.match(offer, /merge commit|merge method|`(?:--)?merge`/i, "The offer names the merge method")
+      assert.match(offer, namesMergeMethod, "The offer names the merge method")
       let answer
       if (ownerMerges) {
         await say("Test user: leave the PR open; I will merge it on GitHub myself.")
