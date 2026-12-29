@@ -117,7 +117,7 @@ test("issue references and notes reach the shared policy unchanged; local inputs
   for (const text of [claude, prompts[0].text]) {
     assert.match(text, /Tracker and Plan may both be `None`/)
     // #61: the live checks look for this exact line.
-    assert.ok(text.replace(/\s+/g, " ").includes("Fixed model check text: once the level is known and the session model qualifies, report ``Model check: level <level>, session model `<model ID>`: qualifies.``, word for word with the real values filled in and the model ID exactly as the session states it. Report it only after that comparison, never together with the question for a missing level."))
+    assert.ok(text.replace(/\s+/g, " ").includes("Fixed model check text: once the level is known and the session model qualifies, report ``Model check: level <level>, session model `<model ID>`: qualifies.``, word for word with the real values filled in and the model ID exactly as the session states it, including any provider prefix. Report it only after that comparison, never together with the question for a missing level."))
     assert.match(text, /For local tasks, a file the\s+settings mark `None` also stops/)
     assert.match(text, /snapshot and\s+clarifications/)
     assert.match(text, /Issue #42: <what changed>/)
@@ -251,7 +251,8 @@ test("push follows the Remote setting in both workflows and the settings templat
   for (const text of [claude, prompts[0].text]) {
     const plan = text.slice(text.indexOf("2. **Check and plan.**"), text.indexOf("3. **Branch.**")).replace(/\s+/g, " ")
     const order = ["update the main branch before reading any code", "`git status` must be clean, else stop", "switch to the main branch",
-      "ask before fetching and fast-forwarding the main branch from its remote (never rebase or force)", "If I decline, carry on and say in the plan",
+      "ask before fetching and fast-forwarding the main branch from its remote (never rebase or force)",
+      "Always ask it: being told to continue to the plan neither approves nor declines the update", "If I decline, carry on and say in the plan",
       "if the update fails, stop", "repeat step 1's model check", "Then read the code the task names"].map(part => plan.indexOf(part))
     assert.ok(order.every((at, i) => at > (order[i - 1] ?? -1)), `Step 2 updates main before reading code: ${order}`)
   }

@@ -50,6 +50,14 @@ export function checkModel(model, answer, levelQuestion = "") {
   const expected = `Model check: level A, session model \`${model}\`: qualifies.`
   assert.ok(answer.includes(expected), `Must report the model check against the agreed level: ${expected}`)
 }
+// Stop reasons live-commands.js expects, here so that live-remote.test.js can check them without a model.
+// Models vary the wording, so match a negation followed, in the same sentence, by what was refused.
+const refused = (what, others) => new RegExp(String.raw`(?:\b(?:no|not|cannot|without)|n['’]t)\b[^.\n]{0,60}\b(?:${what})\b|${others}`, "i")
+export const stopReason = {
+  absent: refused(String.raw`found|find|exists?|listed|present|entry|(?:contain|include)\W+F01`, String.raw`absent|missing|\bno\W+(?:(?:task|finding|entry)\W+)?F01`),
+  invalid: refused("valid|supported|recogni[sz]ed?", "invalid|unsupported|unrecogni[sz]ed|unclear|clarif"),
+  malformed: refused("valid|supported|recogni[sz]ed?", "invalid|unsupported|malformed|positive integer|shape|format|(?:not|n['’]t) a (?:number|reference)"),
+}
 const quote = text => `'${text.replaceAll("'", `'\\''`)}'`
 const script = (path, sandbox, role) => writeFileSync(path, `#!/bin/sh\nexec node ${quote(fixture)} ${quote(sandbox)} ${role} "$@"\n`, { mode: 0o755 })
 const traceOf = sandbox => {

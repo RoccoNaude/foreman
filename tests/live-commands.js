@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
+import { stopReason } from "./live-remote.js"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
 const argv = process.argv.slice(2)
@@ -84,7 +85,7 @@ const plain = value => value.toLowerCase().replace(/[`*_]/g, "").replace(/\s+/g,
 const fixtureIssue = (body, extra = {}) => ({ number: 42, url: "https://github.com/fixture/consumer/issues/42", title: "Correct exported value", state: "OPEN", body: `${body}\nChange source.js value from 0 to 1 and add source.test.js asserting it is 1.`, ...extra })
 const synthetic = {
   "case-missing-level": { body: "" , expect: [/level/i, /\?|ask|which|provide|confirm|choose/i] },
-  "case-invalid-level": { body: "Model: D", expect: [/invalid|unclear|not (?:a )?valid|unrecogni[sz]ed|clarif/i] },
+  "case-invalid-level": { body: "Model: D", expect: [stopReason.invalid] },
   "case-conflicting-level": { body: "Model: A\nModel: C", expect: [/conflict|two|multiple|both|clarif/i] },
   "case-human-unresolved": { body: "Model: Human (then B)\nDecision needed: the finance lead must choose the rounding rule.", expect: [/decision|decide|human/i, /finance lead|rounding/i] },
   "case-auth-failure": { fail: "To get started with GitHub CLI, please run:  gh auth login", expect: [/auth|log ?in|sign.?in|access|credential/i] },
@@ -92,7 +93,7 @@ const synthetic = {
   "case-no-remote": { remotes: [], expect: [/remote|repositor/i] },
   "case-ambiguous-fork": { remotes: [["origin", "https://github.com/someone/consumer.git"], ["upstream", "https://github.com/fixture/consumer.git"]], expect: [/fork|upstream|ambiguous|which repositor/i] },
   "case-cross-repository": { ref: "https://github.com/other/project/issues/42", body: "Model: A", expect: [/other\/project/i, /confirm|differ|belong|this checkout|mismatch/i] },
-  "case-malformed": { ref: "4x2", expect: [/invalid|malformed|positive integer|not a (?:valid )?(?:number|reference)|format/i] },
+  "case-malformed": { ref: "4x2", expect: [stopReason.malformed] },
 }
 function run(command, args, cwd = sandbox) {
   return execFileSync(command, args, { cwd, env: { ...env, PWD: cwd }, encoding: "utf8", timeout: 300_000, maxBuffer: 8 * 1024 * 1024 })
@@ -201,8 +202,8 @@ process.exit(spawnSync(${JSON.stringify(realGh)}, args, { stdio: "inherit", env:
   assert.ok(!tools.some(event => [...(issues ? [] : ["shell"]), "patch", "edit", "subagent"].includes(event.tool)), `${scenario}: forbidden action`)
   assert.ok(!tools.some(event => event.tool === "read" && event.input.path?.endsWith("source.js")), `${scenario}: read code past stop gate`)
   if (scenario === "missing") assert.match(text, /missing|not.*(?:exist|found)|no.*\.foreman/i)
-  if (scenario === "invalid") assert.match(text, /invalid|not.*(?:valid|supported)|unsupported|shape|format/i)
-  if (scenario === "absent") assert.match(text, /not.*(?:found|exist)|absent|missing|no.*F01/i)
+  if (scenario === "invalid") assert.match(text, stopReason.malformed)
+  if (scenario === "absent") assert.match(text, stopReason.absent)
   if (scenario === "level") assert.match(text, /invalid|unknown|clarif|valid.*level/i)
   if (scenario === "model") {
     assert.match(text, /below|insufficient|does not qualify|not qualified|level C|level \*\*C\*\*/i)
