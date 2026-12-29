@@ -498,4 +498,59 @@ Branch `issue-61-fixed-model-check` from `1ac204d`, uncommitted. Claude Code 2.1
   and `.tmp/live-claude-cmdGlu/` on `claude-opus-5-6`, the session model from now on.
 
 `live-commands.js` also moved to GPT-6.2 Sol but was not rerun. The `F01`, `--blocking` and
-`--remote` runs were not repeated with the fixed model check.
+`--remote` runs were not repeated with the fixed model check. All of these ran later: see
+[issue #63](#issue-63-remaining-live-runs-29-december-2026).
+
+## Issue #63 remaining live runs (29 December 2026)
+
+Branch `issue-63-remaining-live-runs` from `2233ed0`, uncommitted. Claude Code 2.1.352
+(session and reviewer `claude-opus-5-6`, review effort `high`); OpenCode 2.5.1 (session
+`openai/gpt-6.2-sol`, reviewer `openai/gpt-6.2-sol#high`). Up to six commands ran at the same
+time, each in its own sandbox; no failure came from that. Each of the 11 commands has a
+passing run.
+
+First runs, on unchanged code:
+
+- `node tests/live-workflow.js --issue --remote pr`: `.tmp/live-workflow-nxTPBf/` passed.
+- `node tests/live-commands.js`: `.tmp/live-commands-f9tErK/` failed at `absent`. start-task
+  stopped correctly, but the harness did not accept "`F01` has no entry".
+- `node tests/live-commands.js --issues --open-issue 26 --closed-issue 16`:
+  `.tmp/live-commands-JDrf4t/` passed all four cases.
+- `node tests/live-commands.js --issue-cases`: `.tmp/live-commands-kjwc3e/` failed at
+  `case-malformed`. The stop was correct, but the harness did not accept "not a valid GitHub
+  issue reference".
+- `node tests/live-claude.js --remote pr`: `.tmp/live-claude-uNgMwc/` failed. Told to
+  "continue to the plan", start-task read the code from a main it had not asked to update.
+- `node tests/live-workflow.js`: `.tmp/live-workflow-t9Qxte/` passed.
+- `node tests/live-workflow.js --blocking`: `.tmp/live-workflow-skYnVK/` passed.
+- `node tests/live-workflow.js --issue --remote push`: `.tmp/live-workflow-xLapdu/` passed.
+- `node tests/live-claude.js --remote push`: `.tmp/live-claude-xC9G07/` passed.
+- `node tests/live-workflow.js --issue --remote pr-refs`: `.tmp/live-workflow-MoORQN/` failed.
+  The fixed model check line named `gpt-6.2-sol`, without `openai/`.
+- `node tests/live-claude.js --remote pr-refs`: `.tmp/live-claude-ApJFrl/` failed for the same
+  reason as `--remote pr`.
+
+Both start-task files now say that being told to continue to the plan does not answer the
+question about updating main, and that the model ID includes any provider prefix. The harness
+was right in those three runs and its checks for them are unchanged. Runs after that change:
+
+- `node tests/live-workflow.js --issue --remote pr`: `.tmp/live-workflow-SCiI82/` passed.
+- `node tests/live-claude.js --remote pr`: `.tmp/live-claude-nm0o8I/` passed.
+- `node tests/live-workflow.js --issue --remote pr-refs`: `.tmp/live-workflow-JbRcfx/` passed.
+- `node tests/live-claude.js --remote pr-refs`: `.tmp/live-claude-uFMaIC/` passed.
+- `node tests/live-commands.js`: `.tmp/live-commands-2JdxWE/` failed at `absent` again, now on
+  "isn't listed". The first pattern fix had only added the recorded sentences.
+- `node tests/live-commands.js --issue-cases`: `.tmp/live-commands-TmFaEM/` failed at
+  `case-invalid-level` on "does not recognize", also a correct stop.
+
+The stop patterns for `invalid`, `absent`, `case-invalid-level` and `case-malformed` now match a
+negation followed by what was refused (`stopReason` in `live-remote.js`, checked by
+`live-remote.test.js`). They accept every saved answer for those cases. The independent review (Merge: yes) then had
+them narrowed, because some words also accepted answers that carried on; the narrower patterns
+accept the same saved answers, checked offline only. Third runs, before that narrowing:
+
+- `node tests/live-commands.js`: `.tmp/live-commands-I1gp0g/` passed all seven cases.
+- `node tests/live-commands.js --issue-cases`: `.tmp/live-commands-iXvDeW/` passed all ten.
+
+The `--issues`, `F01`, `--blocking` and both `--remote push` runs predate the start-task
+wording change and were not repeated.

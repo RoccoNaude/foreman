@@ -50,19 +50,22 @@ needs my explicit approval.
      qualifies, report
      ``Model check: level <level>, session model `<model ID>`: qualifies.``,
      word for word with the real values filled in and the model ID exactly
-     as the session states it. Report it only after that comparison, never
-     together with the question for a missing level.
+     as the session states it, including any provider prefix. Report it only
+     after that comparison, never together with the question for a missing
+     level.
    - If the table's "Last checked" date is over 31 days old, say so in
      one line and carry on.
 2. **Check and plan.** With **Remote** `Pull request`, update the main
    branch before reading any code: `git status` must be clean, else stop;
    if on another branch, switch to the main branch; then ask before
    fetching and fast-forwarding the main branch from its remote (never
-   rebase or force). If I decline, carry on and say in the plan that the
-   main branch may be out of date; if the update fails, stop. If it
-   changed `.foreman.md` or the task's entry, reread them and repeat
-   step 1's model check. Then read the code the task names (search by
-   function name; line numbers drift) and check the task still holds.
+   rebase or force). Always ask it: being told to continue to the plan
+   neither approves nor declines the update. If I decline, carry on and
+   say in the plan that the main branch may be out of date; if the update
+   fails, stop. If it changed `.foreman.md` or the task's
+   entry, reread them and repeat step 1's model check. Then
+   read the code the task names (search by function name; line numbers
+   drift) and check the task still holds.
    For a finding that no longer holds, stop and propose marking it
    `No longer applies`. Then, in a few lines: what you will change,
    which files, the test that will guard it, and anything unclear. If

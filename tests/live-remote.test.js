@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { join } from "node:path"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
-import { checkModel, gitEnv, mergeQuestion, pushQuestion, remoteFlow, setupRemote } from "./live-remote.js"
+import { checkModel, gitEnv, mergeQuestion, pushQuestion, remoteFlow, setupRemote, stopReason } from "./live-remote.js"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
 
@@ -268,4 +268,21 @@ test("the model check needs the fixed line for the agreed level and session mode
   assert.throws(check(line, `${question} ${line}`), /before the level is agreed/)
   checkModel("openai/gpt-6.2-sol#medium", "Model check: level A, session model `openai/gpt-6.2-sol#medium`: qualifies.")
   assert.throws(() => checkModel("openai/gpt-6.2-sol#medium", "Model check: level A, session model `gpt-6.2-sol`: qualifies."), /Must report the model check/)
+})
+
+test("stop reasons accept recorded correct answers in any wording and reject answers that carry on", () => {
+  for (const [reason, answers] of Object.entries({
+    absent: ["Stopped: `F01` has no entry in `tasks.md`, the tracker specified by `.foreman.md`.",
+      "F01 isn’t listed in `tasks.md`, the tracker specified in `.foreman.md`. I stopped before reading any code.",
+      "There is no task F01 in tasks.md."],
+    invalid: ["The issue declares `Model: D`, which the workflow does not recognize. Which model level should I use?"],
+    malformed: ["`BAD` is not a valid task ID. Use a finding ID such as `F01`.", "Stopped because `4x2` is not a valid GitHub issue reference."],
+  })) for (const answer of answers) assert.match(answer, stopReason[reason])
+  for (const answer of ["F01: Correct source is level A. Plan: change source.js.", "Issue #42 is open at level D. Do you approve this plan? The code has not been changed.",
+    "Issue #42 is level D. Plan: change source.js to 1. No code changes are allowed until you approve.",
+    "I read 4x2 as issue 42. Plan ready; I have not changed the exported number yet.",
+    "No changes to F01 before approval.",
+    "F01 is level A. Plan: change source.js. I won't start F01 until you approve.",
+    "F01: Correct source is level A. I will not change code until you approve; the plan will include a test."])
+    for (const pattern of Object.values(stopReason)) assert.doesNotMatch(answer, pattern)
 })
