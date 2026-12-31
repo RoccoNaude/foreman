@@ -3,10 +3,11 @@
 // Synthetic issue failure paths: --issue-cases (fake gh; no GitHub access)
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { stopReason } from "./live-remote.js"
+import { removeLoginOnExit } from "./opencode-server.js"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
 const argv = process.argv.slice(2)
@@ -102,10 +103,7 @@ writeFileSync(join(sandbox, "package.json"), '{"private":true}')
 const packed = JSON.parse(run("npm", ["pack", "--json", "--pack-destination", sandbox], root))[0]
 run("npm", ["install", "--no-audit", "--no-fund", "--ignore-scripts", join(sandbox, packed.filename)])
 const installed = join(sandbox, "node_modules/opencode-foreman")
-process.on("exit", () => {
-  for (const name of ["opencode.db", "opencode.db-wal", "opencode.db-shm"])
-    rmSync(join(env.XDG_DATA_HOME, "opencode", name), { force: true })
-})
+removeLoginOnExit(env.XDG_DATA_HOME)
 const credentials = execFileSync("opencode", ["auth", "export", "openai"], {
   cwd: root, encoding: "utf8", timeout: 30_000, stdio: ["ignore", "pipe", "pipe"],
 })
@@ -116,6 +114,7 @@ execFileSync("opencode", ["auth", "import", "--standalone"], {
 const scenarios = real ? ["issue-number", "issue-url", "issue-closed", "issue-pr"] : cases ? Object.keys(synthetic)
   : ["missing", "invalid", "absent", "level", "model", "second-review", "models"]
 for (const scenario of scenarios) {
+  await new Promise(setImmediate) // run() blocks signal handlers; let a pending one stop the run here
   const project = join(sandbox, scenario)
   mkdirSync(project)
   env.OPENCODE_CONFIG = join(project, "opencode.json")

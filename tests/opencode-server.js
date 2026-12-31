@@ -1,7 +1,17 @@
 // Drives a private OpenCode server for tests.
 import assert from "node:assert/strict"
 import { spawn } from "node:child_process"
+import { rmSync } from "node:fs"
 import { createServer } from "node:http"
+import { join } from "node:path"
+
+// Removes the isolated login database (including WAL) however the run ends; a signal alone skips `exit` handlers.
+export function removeLoginOnExit(dataHome) {
+  process.on("exit", () => {
+    for (const name of ["opencode.db", "opencode.db-wal", "opencode.db-shm"]) rmSync(join(dataHome, "opencode", name), { force: true })
+  })
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => process.exit(1))
+}
 
 // The caller stops `server`.
 export function startOpenCode(env, cwd) {

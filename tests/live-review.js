@@ -1,9 +1,10 @@
 // Opt-in, token-consuming acceptance check: node tests/live-review.js
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync, globSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, globSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
+import { removeLoginOnExit } from "./opencode-server.js"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
 mkdirSync(join(root, ".tmp"), { recursive: true })
@@ -28,11 +29,8 @@ const packed = JSON.parse(run("npm", ["pack", "--json", "--pack-destination", sa
 run("npm", ["install", "--no-audit", "--no-fund", "--ignore-scripts", join(sandbox, packed.filename)])
 const installed = join(sandbox, "node_modules/opencode-foreman")
 // Transfer only OpenAI access through memory. V2 stores credentials in its DB,
-// not the legacy auth.json. Remove this isolated DB (including WAL) on exit.
-process.on("exit", () => {
-  for (const name of ["opencode.db", "opencode.db-wal", "opencode.db-shm"])
-    rmSync(join(env.XDG_DATA_HOME, "opencode", name), { force: true })
-})
+// not the legacy auth.json.
+removeLoginOnExit(env.XDG_DATA_HOME)
 const credentials = execFileSync("opencode", ["auth", "export", "openai"], {
   cwd: root, encoding: "utf8", timeout: 30_000, stdio: ["ignore", "pipe", "pipe"],
 })
@@ -46,6 +44,7 @@ assert.ok(skills.length, "Install ponytail-review before the live check")
 const skill = readFileSync(skills.at(-1), "utf8")
 
 for (const scenario of ["available", "unavailable", "failed", "empty"]) {
+  await new Promise(setImmediate) // run() blocks signal handlers; let a pending one stop the run here
   const project = join(sandbox, scenario)
   mkdirSync(project)
   const config = join(project, "opencode.json")

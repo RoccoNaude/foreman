@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
-import { request, startOpenCode } from "./opencode-server.js"
+import { removeLoginOnExit, request, startOpenCode } from "./opencode-server.js"
 import { automaticClosing, remoteGuard, remoteMode, remoteSetting, remoteTask, setupRemote } from "./live-remote.js"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
@@ -48,9 +48,8 @@ let connection
 process.on("exit", () => {
   connection?.server.kill("SIGKILL")
   rmSync(connectionFile, { force: true })
-  for (const name of ["opencode.db", "opencode.db-wal", "opencode.db-shm"]) rmSync(join(env.XDG_DATA_HOME, "opencode", name), { force: true })
 })
-for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => process.exit(1))
+removeLoginOnExit(env.XDG_DATA_HOME)
 const credentials = execFileSync("opencode", ["auth", "export", "openai"], { cwd: root, timeout: 30_000, stdio: ["ignore", "pipe", "pipe"] })
 execFileSync("opencode", ["auth", "import", "--standalone"], { cwd: sandbox, env, input: credentials, timeout: 30_000, stdio: ["pipe", "pipe", "pipe"] })
 const project = join(sandbox, "consumer")
