@@ -39,7 +39,7 @@ export default {
     // Ordinary prompts bypass OpenCode 2.2.5 ACP's silent slash-command path.
     await ctx.session.hook("prompt", event => {
       const task = event.prompt.text.match(/^foreman start-task(?:\s+([\s\S]*))?$/)
-      if (event.prompt.text !== "foreman models" && !task) return
+      if (event.prompt.text.trimEnd() !== "foreman models" && !task) return
       event.prompt.text = task ? taskPrompt(task[1] ?? "") : modelsPrompt
       for (const part of [...event.prompt.files ?? [], ...event.prompt.agents ?? [], ...event.prompt.skills ?? []])
         delete part.mention
