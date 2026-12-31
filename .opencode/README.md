@@ -121,7 +121,7 @@ To disable it in a checkout, configure `"plugins": ["-foreman"]` in
 Install the tarball into a directory you choose:
 
 ```sh
-npm install --prefix /absolute/path/to/foreman-install --ignore-scripts --no-audit --no-fund /path/to/opencode-foreman-0.2.1.tgz
+npm install --prefix /absolute/path/to/foreman-install --ignore-scripts --no-audit --no-fund /path/to/opencode-foreman-<version>.tgz
 ```
 
 Then configure the installed **directory**, not the tarball, in either your global
@@ -179,7 +179,7 @@ copy. Code reading them must use `new URL("../../shared/...", import.meta.url)` 
 `.opencode/plugins/foreman.mjs`, never a path relative to the consuming project.
 The tarball includes the plugin entrypoint, discovery shim, command/reviewer
 Markdown, this guide, original shared assets, root README, package metadata and
-licence. Tests, historical `opencode/` notes and Claude Code integration files
+licence. Tests and Claude Code integration files
 are excluded. There is no runtime SDK dependency, build step or lockfile.
 
 References: [plugin loading](https://opencode.ai/v2/docs/plugins/),
