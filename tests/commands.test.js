@@ -243,7 +243,7 @@ test("a local task marked Human always stops, whatever its status, in both workf
   await definitions[0].execute({ sessionID: "s", prompt: { text: "F01" }, delivery: "steer" })
   const claude = readFileSync(new URL("../claude-code/commands/start-task.md", import.meta.url), "utf8")
   for (const text of [claude, prompts[0].text].map(t => t.replace(/\s+/g, " "))) {
-    const stop = text.indexOf("Local task with `Human (then X)`: always stop, whatever its status and before the level A rule below. Tell me who must decide and what to ask them. Once decided, the Model line or tag must be set to X before the task can start.")
+    const stop = text.indexOf("Local task with `Human (then X)`: always stop, whatever its status and before the level A rule below. Tell me who must decide and what to ask them. Once decided, the Model line or tag must be set to X before the task can start. Unless Git ignores that file, tell me the edit must also be committed and on the main branch first, as **Remote** allows: steps 2 and 3 need a clean `git status`.")
     assert.ok(stop > -1 && stop < text.indexOf("A task that matches a case in the settings' **Level A also covers**"))
     assert.ok(!text.toLowerCase().includes("with any other status"))
   }
