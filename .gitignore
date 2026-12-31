@@ -1,3 +1,4 @@
 .tmp/
+/docs/planning/
 node_modules/
 *.tgz
