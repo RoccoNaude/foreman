@@ -40,7 +40,7 @@ adds its own level A cases in its settings file (`.foreman.md`, section
   suite.
 - **Human:** a decision from someone outside the code comes first; the
   level after the decision is given in brackets, e.g. `Human (then B)`.
-  Once the decision is made, set the Model line to that level.
+  Once the decision is made, set the Model line or tag to that level.
 - **If a task matches more than one level, the highest wins.** E.g. a
   one-line fix that changes what is written to protected data is
   level A.

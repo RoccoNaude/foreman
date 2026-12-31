@@ -196,7 +196,7 @@ test("workflow retains stop conditions, approval gates and second-review handbac
   for (const requirement of [
     "If it is\n   missing, stop", "Any other shape", "None", "absent entry",
     "before reading any code", "stop and ask me for\n     a level (do not estimate)",
-    "Human (then X)", "Needs decision", "Level A also", "below the level, not placed",
+    "Human (then X)", "Level A also", "below the level, not placed",
      '"trial only" for a different task, stop', "Fast/Ultrafast", "over 31 days old",
      "provider/model/variant supplied in the request's system context",
      "Recheck before reading code if the model changes", "Do not pin or switch",
@@ -206,6 +206,17 @@ test("workflow retains stop conditions, approval gates and second-review handbac
     "next free ID", "Never add them to the plan", "Implemented", "tick its checkbox",
     "Notes file", "do not edit it", "Ask\n   before committing", "ask separately before merging", "Never push",
   ]) assert.ok(text.includes(requirement), requirement)
+})
+
+test("a local task marked Human always stops, whatever its status, in both workflows", async () => {
+  const { definitions, prompts } = await commands()
+  await definitions[0].execute({ sessionID: "s", prompt: { text: "F01" }, delivery: "steer" })
+  const claude = readFileSync(new URL("../claude-code/commands/start-task.md", import.meta.url), "utf8")
+  for (const text of [claude, prompts[0].text].map(t => t.replace(/\s+/g, " "))) {
+    const stop = text.indexOf("Local task with `Human (then X)`: always stop, whatever its status and before the level A rule below. Tell me who must decide and what to ask them. Once decided, the Model line or tag must be set to X before the task can start.")
+    assert.ok(stop > -1 && stop < text.indexOf("A task that matches a case in the settings' **Level A also covers**"))
+    assert.ok(!text.toLowerCase().includes("with any other status"))
+  }
 })
 
 test("second review starts a new reviewer session, with the two-review limit unchanged, in both workflows", async () => {

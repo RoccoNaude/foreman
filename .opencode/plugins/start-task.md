@@ -29,9 +29,10 @@ needs my explicit approval.
      a level (do not estimate); remember it and write the tag onto the
      task on the branch, after step 3. A missing or invalid finding
      level also stops for clarification.
-   - `Human (then X)` with status `Needs decision`: stop and tell me who
-     must decide and what to ask them. With any other status, the level
-     is X.
+   - Local task with `Human (then X)`: always stop, whatever its status
+     and before the level A rule below. Tell me who must decide and what
+     to ask them. Once decided, the Model line or tag must be set to X
+     before the task can start.
    - A task that matches a case in the settings' **Level A also
      covers** is level A, whatever its entry says; tell me.
    - Use the supplied shared model table and compare the level with the actual
