@@ -33,6 +33,13 @@ for (const [key, name] of Object.entries({ HOME: "home", XDG_CONFIG_HOME: "confi
   env[key] = join(sandbox, name)
   mkdirSync(env[key], { recursive: true })
 }
+const connectionFile = join(sandbox, "connection.json")
+let connection
+// Registered before removeOnExit: a running server could write to the caches while they are deleted.
+process.on("exit", () => {
+  connection?.server.kill("SIGKILL")
+  rmSync(connectionFile, { force: true })
+})
 removeOnExit([env.TMPDIR, env.XDG_CACHE_HOME, env.npm_config_cache, env.BUN_INSTALL_CACHE_DIR])
 env.OPENCODE_CONFIG_PROJECT_DISABLE = "true"
 env.OPENCODE_DISABLE_FREE_MODELS = "true"
@@ -43,13 +50,7 @@ writeFileSync(join(sandbox, "package.json"), '{"private":true}')
 const packed = JSON.parse(run("npm", ["pack", "--json", "--pack-destination", sandbox], root))[0]
 run("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund", join(sandbox, packed.filename)])
 const installed = join(sandbox, "node_modules/opencode-foreman")
-const connectionFile = join(sandbox, "connection.json")
 const resultFile = join(sandbox, "result.json")
-let connection
-process.on("exit", () => {
-  connection?.server.kill("SIGKILL")
-  rmSync(connectionFile, { force: true })
-})
 removeLoginOnExit(env.XDG_DATA_HOME)
 const credentials = execFileSync("opencode", ["auth", "export", "openai"], { cwd: root, timeout: 30_000, stdio: ["ignore", "pipe", "pipe"] })
 execFileSync("opencode", ["auth", "import", "--standalone"], { cwd: sandbox, env, input: credentials, timeout: 30_000, stdio: ["pipe", "pipe", "pipe"] })
