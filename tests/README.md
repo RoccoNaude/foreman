@@ -21,6 +21,10 @@ authentication. The reviewer check also requires a cached `ponytail-review`
 installation. They export/import only OpenAI credentials through memory into
 isolated state, then remove the isolated credential database on exit, including
 after Ctrl-C, `SIGTERM` or a closed terminal (not `kill -9`).
+In `live-review.js` and `live-commands.js`, a `SIGTERM` sent only to the script
+takes effect when the current case's commands finish, which can take several
+minutes. Wait for it to exit: `kill -9` leaves the login on disk. Ctrl-C is not
+affected.
 All fixtures, npm artifacts, caches and evidence live in repository `.tmp/`.
 The package, ACP, env-search and commands tests delete their sandbox there when
 they pass and keep it on failure.
