@@ -4,13 +4,14 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import test from "node:test"
-import { mockProvider, request, startOpenCode } from "./opencode-server.js"
+import { mockProvider, removeSandboxOnPass, request, startOpenCode } from "./opencode-server.js"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
 
 test("installed reviewer's grep sends no env file contents to the model", { timeout: 60_000 }, async t => {
   mkdirSync(join(root, ".tmp"), { recursive: true })
   const sandbox = mkdtempSync(join(root, ".tmp/env-search-test-"))
+  removeSandboxOnPass(sandbox)
   const env = { ...process.env }
   for (const key of Object.keys(env)) if (key.startsWith("OPENCODE_")) delete env[key]
   for (const key of ["HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME", "TMPDIR", "npm_config_cache"]) {

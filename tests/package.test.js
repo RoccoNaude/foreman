@@ -4,12 +4,13 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from
 import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import test from "node:test"
-import { startOpenCode } from "./opencode-server.js"
+import { removeSandboxOnPass, startOpenCode } from "./opencode-server.js"
 import { assertSupportedOpenCode } from "./opencode-version.js"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
 mkdirSync(join(root, ".tmp"), { recursive: true })
 const sandbox = mkdtempSync(join(root, ".tmp/package-test-"))
+removeSandboxOnPass(sandbox)
 writeFileSync(join(sandbox, "package.json"), '{"private":true}')
 const env = { ...process.env }
 for (const [key, directory] of Object.entries({
