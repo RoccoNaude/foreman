@@ -37,9 +37,10 @@ needs my explicit approval.
      task's `(model: X)` tag. A plan task with none: stop and ask me for
      a level (do not estimate); remember it and write the tag onto the
      task on the branch, after step 3.
-   - `Human (then X)` with status `Needs decision`: stop and tell me who
-     must decide and what to ask them. With any other status, the level
-     is X.
+   - Local task with `Human (then X)`: always stop, whatever its status
+     and before the level A rule below. Tell me who must decide and what
+     to ask them. Once decided, the Model line or tag must be set to X
+     before the task can start.
    - A task that matches a case in the settings' **Level A also
      covers** is level A, whatever its entry says; tell me.
    - Compare the level with the model running this session. If the
