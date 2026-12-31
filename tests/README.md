@@ -19,7 +19,8 @@ node tests/live-claude.js --remote push             # also pr, pr-refs
 The live commands consume model tokens and require existing OpenAI
 authentication. The reviewer check also requires a cached `ponytail-review`
 installation. They export/import only OpenAI credentials through memory into
-isolated state, then remove the isolated credential database on exit.
+isolated state, then remove the isolated credential database on exit, including
+after Ctrl-C, `SIGTERM` or a closed terminal (not `kill -9`).
 All fixtures, npm artifacts, caches and evidence live in repository `.tmp/`.
 No owner configuration is changed; nothing is published. Only `--remote` runs
 push, and only to a local bare repository under `.tmp/`.

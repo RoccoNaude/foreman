@@ -1,6 +1,11 @@
 import assert from "node:assert/strict"
+import { spawn } from "node:child_process"
+import { once } from "node:events"
+import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs"
 import { createServer } from "node:http"
+import { join } from "node:path"
 import { test } from "node:test"
+import { fileURLToPath } from "node:url"
 import { conversation } from "./opencode-server.js"
 
 test("conversation returns a pending question, answers it with the next turn, waits for background subagents and reports failed turns", async t => {
@@ -41,4 +46,34 @@ test("conversation returns a pending question, answers it with the next turn, wa
   assert.equal((await turn("Test user: I approve.")).answer, "Review is running.\nImplemented and reviewed.\n")
   assert.deepEqual(replies, [["/api/session/ses_1/form/frm_1/reply", { answer: { q0: "Test user: I approve." } }]])
   await assert.rejects(turn("next"), /OpenCode turn failed: .*401/)
+})
+
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) test(`${signal} during a blocking call removes the login database and stops the run`, async t => {
+  const scratch = fileURLToPath(new URL("../.tmp/", import.meta.url))
+  mkdirSync(scratch, { recursive: true })
+  const dataHome = mkdtempSync(join(scratch, "login-cleanup-"))
+  t.after(() => rmSync(dataHome, { recursive: true, force: true }))
+  mkdirSync(join(dataHome, "opencode"))
+  // Same shape as the live scripts: each step yields, then blocks. Only the script gets the signal, so the step ends normally.
+  const child = spawn(process.execPath, ["--input-type=module", "-e", `
+import { execFileSync } from "node:child_process"
+import { writeFileSync } from "node:fs"
+import { removeLoginOnExit } from ${JSON.stringify(new URL("./opencode-server.js", import.meta.url).href)}
+removeLoginOnExit(${JSON.stringify(dataHome)})
+for (const name of ["opencode.db", "opencode.db-wal", "opencode.db-shm"]) writeFileSync(${JSON.stringify(join(dataHome, "opencode"))} + "/" + name, "login")
+for (const step of [1, 2]) {
+  await new Promise(setImmediate)
+  execFileSync(process.execPath, ["-e", "console.log(" + step + "); setTimeout(() => {}, 500)"], { stdio: "inherit" })
+}
+`], { stdio: ["ignore", "pipe", "inherit"] })
+  t.after(() => child.kill("SIGKILL"))
+  let output = ""
+  child.stdout.on("data", chunk => { output += chunk })
+  const closed = once(child, "close")
+  await once(child.stdout, "data")
+  assert.equal(readdirSync(join(dataHome, "opencode")).length, 3)
+  child.kill(signal)
+  assert.deepEqual(await closed, [1, null])
+  assert.equal(output, "1\n")
+  assert.deepEqual(readdirSync(join(dataHome, "opencode")), [])
 })
