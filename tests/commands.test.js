@@ -60,6 +60,11 @@ test("ACP plain prompts share command instructions without changing other prompt
   assert.deepEqual(event.prompt.files, [{ uri: "file:///task.txt" }])
   assert.deepEqual(event.prompt.agents, [{ name: "build" }])
   assert.deepEqual(event.prompt.skills, [{ id: "example" }])
+  for (const end of [" ", "\n"]) {
+    const event = { prompt: { text: `foreman models${end}` } }
+    admission(event)
+    assert.equal(event.prompt.text, prompts.at(-1).text)
+  }
   for (const text of ["explain foreman models", "foreman models are useful", "foreman start-tasks", "/foreman/start-task 7.8"]) {
     const event = { prompt: { text } }
     admission(event)
