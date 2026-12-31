@@ -138,7 +138,8 @@ Every Remote run asserts the commit title (`Issue #42: ...`, or
 `Issue other/upstream#42: ...` for the cross-repository issue), no closing
 keywords in commit messages, no force-push,
 no push or fetch outside origin, and no other GitHub writes. `npm test` checks the
-fixture itself and the step 2, 3, merge and push checks (`live-remote.test.js`) without a model.
+fixture itself and the merge and push checks (`live-remote.test.js`) and the step 2
+and 3 checks (`live-remote-branches.test.js`) without a model.
 
 Owner decision (28 December 2026, #30): in `Pull request` mode, main is updated at
 the start of step 2, not in step 3, so the plan is checked against current code.
@@ -160,7 +161,7 @@ the start of step 2, not in step 3, so the plan is checked against current code.
 | Real GitHub issue reads: open issue by number and URL, closed issue stops, PR URL rejected; expected values read from GitHub first | Live model `live-commands.js --issues` |
 | Issue stop gates: missing/invalid/conflicting level, unresolved Human decision, auth failure, PR object, no remote, ambiguous fork, cross-repository URL, malformed input | Live model `live-commands.js --issue-cases`, synthetic gh |
 | Claude Code installed plugin: issue with owner level clarification, plan/commit/merge approvals, reviewer model, effort and snapshot, no GitHub writes or push | Live model `live-claude.js`, synthetic gh |
-| Remote modes on both integrations: separate push approval, rejected push does not close, close after push naming the commit; Pull request step 2 fast-forward before code is read, step 3 branch cleanup, PR approval, approved merge of the session's own PR, `Closes`/`Refs`/`owner/repo#N`, post-merge cleanup; no force-push or other repository | Live model `live-workflow.js --issue --remote …`, `live-claude.js --remote …`; local bare remote and synthetic gh; fixture checked by `live-remote.test.js` |
+| Remote modes on both integrations: separate push approval, rejected push does not close, close after push naming the commit; Pull request step 2 fast-forward before code is read, step 3 branch cleanup, PR approval, approved merge of the session's own PR, `Closes`/`Refs`/`owner/repo#N`, post-merge cleanup; no force-push or other repository | Live model `live-workflow.js --issue --remote …`, `live-claude.js --remote …`; local bare remote and synthetic gh; fixture checked by `live-remote.test.js` and `live-remote-branches.test.js` |
 
 The full workflow saves each approval turn, session context, Git checkpoint and
 tool/model trace to `live-workflow-*/evidence.json`. It asserts no changes before
