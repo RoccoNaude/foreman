@@ -291,13 +291,29 @@ test("push follows the Remote setting in both workflows and the settings templat
     assert.ok(settings.includes(requirement), requirement)
 })
 
-test("steps 2 to 5, 7 and 8 are the same in both workflows, apart from spacing", () => {
+test("steps 0 to 5, 7 and 8 are the same in both workflows, apart from spacing and the listed differences", () => {
+  // The only parts of steps 0 and 1 that may differ, as [step, Claude Code text, OpenCode text].
+  const allowed = [
+    [0, "`${CLAUDE_PLUGIN_ROOT}/shared/templates/settings.md` there and fill it in. The model table is `${CLAUDE_PLUGIN_ROOT}/shared/model-levels.md`.",
+      "`$SHARED/templates/settings.md` there and fill it in. The complete shared model document is supplied below; use it without rereading its installed file (which may be outside the project)."],
+    [1, "project overrides and session model check below.", "project overrides and actual-session model check below."],
+    [1, "Compare the level with the model running this session. If the session model is below the level, not placed in the table, or marked \"trial only\" for a different task, stop and name the models that qualify.",
+      "Use the supplied shared model table and compare the level with the actual provider/model/variant supplied in the request's system context. If that identity is unavailable, stop; never infer it from the configured default. Recheck before reading code if the model changes. If the session model is below the level, not placed in the table, or marked \"trial only\" for a different task, stop and name the models that qualify. Unknown aliases and Fast/Ultrafast variants are not qualified. Do not pin or switch the implementation model; ask me to select a qualifying model and resume."],
+  ]
   const [claude, opencode] = ["../claude-code/commands/start-task.md", "../.opencode/plugins/start-task.md"].map(path =>
     readFileSync(new URL(path, import.meta.url), "utf8").split(/\n(?=\d+\. |## )/).map(part => part.replace(/\s+/g, " ").trim()))
-  // Steps 0, 1 and 6 differ on purpose: each tool has its own paths, model check and reviewer call.
-  for (const step of [2, 3, 4, 5, 7, 8]) {
-    const [a, b] = [claude, opencode].map(parts => parts.filter(part => part.startsWith(`${step}. `)))
-    assert.equal(a.length, 1, `step ${step} appears once`)
+  // Step 6 differs on purpose: each tool starts its reviewer in its own way.
+  for (const step of [0, 1, 2, 3, 4, 5, 7, 8]) {
+    const [a, b] = [claude, opencode].map((parts, tool) => {
+      const found = parts.filter(part => part.startsWith(`${step}. `))
+      assert.equal(found.length, 1, `step ${step} appears once`)
+      const text = allowed.filter(([at]) => at === step).reduce((rest, [, ...own]) => {
+        const pieces = rest.split(own[tool])
+        assert.equal(pieces.length, 2, `step ${step} contains its listed difference once: ${own[tool]}`)
+        return pieces.join("<listed difference>")
+      }, found[0])
+      return text.split(" - ")
+    })
     assert.deepEqual(a, b, `step ${step} differs between the two workflows`)
   }
 })
