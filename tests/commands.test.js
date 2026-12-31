@@ -330,3 +330,11 @@ test("documents state the minimum OpenCode version and leave tested versions to 
     assert.doesNotMatch(text, /last tested|versions after \d|(tests|acceptance)( also)? on 2\.\d|passed.{0,20} on 2\.\d/i, file)
   }
 })
+
+test("each README version badge matches its manifest", () => {
+  const read = file => readFileSync(new URL(`../${file}`, import.meta.url), "utf8")
+  const readme = read("README.md")
+  for (const [badge, manifest] of [["Claude_Code", ".claude-plugin/plugin.json"], ["OpenCode", "package.json"]]) {
+    assert.equal(readme.match(new RegExp(`badge/${badge}-(.+?)-lightgrey`))?.[1], JSON.parse(read(manifest)).version, manifest)
+  }
+})
