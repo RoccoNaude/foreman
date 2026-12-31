@@ -100,7 +100,8 @@ needs my explicit approval.
    the Agent tool has no `effort` parameter, say so in the reviewer
    prompt and in your report; for a level A task, first stop and ask me
    whether to review at the agent's default effort or switch to a host
-   that exposes `effort`. If
+   that exposes `effort`. Always show me the review's `Env files seen`
+   line; if it is missing, say so. If
    the review has Must fix findings: fix them on the branch, verify
    again, and run the reviewer once more. Start this second review
    yourself from this chat, always in a new reviewer session

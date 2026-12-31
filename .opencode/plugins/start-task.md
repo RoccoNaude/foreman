@@ -97,6 +97,8 @@ needs my explicit approval.
    The reviewer loads and follows `ponytail-review` first; only registry
    absence permits its disclosed manual fallback. A failed or incomplete
    review blocks progress, not permission to approve it yourself.
+   Always show me the review's `Env files seen` line; if it is missing,
+   say so.
    If the review has Must fix findings: fix them on the branch, verify
    again, and run the reviewer once more. Start this second review
    yourself from this chat, always in a new reviewer session

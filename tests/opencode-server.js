@@ -1,6 +1,7 @@
 // Drives a private OpenCode server for tests.
 import assert from "node:assert/strict"
 import { spawn } from "node:child_process"
+import { createServer } from "node:http"
 
 // The caller stops `server`.
 export function startOpenCode(env, cwd) {
@@ -82,4 +83,53 @@ export function conversation(ctx, sessionID, connection, interval = 250) {
     seen = said.length
     return { answer, context }
   }
+}
+
+// Local OpenAI stand-in, no tokens. reply(input) returns { text } or { tool, input }; resolves to the base URL.
+export async function mockProvider(t, reply) {
+  let count = 0
+  const server = createServer(async (request, response) => {
+    let body = ""
+    for await (const chunk of request) body += chunk
+    if (!body) {
+      response.writeHead(200, { "Content-Type": "application/json" })
+      response.end("{}")
+      return
+    }
+    const input = JSON.parse(body)
+    const { text, tool, input: args } = reply(input)
+    const id = `item_${++count}`
+    const item = tool
+      ? { id, type: "function_call", call_id: `call_${count}`, name: tool, arguments: JSON.stringify(args), status: "completed" }
+      : { id, type: "message", role: "assistant", status: "completed", content: [{ type: "output_text", text, annotations: [] }] }
+    const result = { id: `resp_${count}`, object: "response", created_at: 1, status: "completed",
+      model: input.model, output: [item], usage: { input_tokens: 10, output_tokens: 3, total_tokens: 13 } }
+    if (!input.stream) {
+      response.writeHead(200, { "Content-Type": "application/json" })
+      response.end(JSON.stringify(result))
+      return
+    }
+    response.writeHead(200, { "Content-Type": "text/event-stream" })
+    await new Promise(resolve => setTimeout(resolve, 50))
+    const at = { item_id: id, output_index: 0 }
+    for (const event of [
+      { type: "response.created", response: { ...result, status: "in_progress", output: [] } },
+      { type: "response.output_item.added", output_index: 0,
+        item: { ...item, status: "in_progress", ...(tool ? { arguments: "" } : { content: [] }) } },
+      ...(tool ? [
+        { type: "response.function_call_arguments.delta", ...at, delta: item.arguments },
+        { type: "response.function_call_arguments.done", ...at, arguments: item.arguments },
+      ] : [
+        { type: "response.content_part.added", ...at, content_index: 0, part: { type: "output_text", text: "", annotations: [] } },
+        { type: "response.output_text.delta", ...at, content_index: 0, delta: text },
+        { type: "response.output_text.done", ...at, content_index: 0, text },
+      ]),
+      { type: "response.output_item.done", output_index: 0, item },
+      { type: "response.completed", response: result },
+    ]) response.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`)
+    response.end()
+  })
+  t.after(() => { server.closeAllConnections(); server.close() })
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve))
+  return `http://127.0.0.1:${server.address().port}/v1`
 }

@@ -1,11 +1,11 @@
 import assert from "node:assert/strict"
 import { spawn } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
-import { createServer } from "node:http"
 import { join } from "node:path"
 import { createInterface } from "node:readline"
 import { fileURLToPath } from "node:url"
 import test from "node:test"
+import { mockProvider } from "./opencode-server.js"
 import { assertSupportedOpenCode } from "./opencode-version.js"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
@@ -23,45 +23,14 @@ test("ACP plain prompts expand foreman instructions and stream output before end
   env.OPENCODE_DISABLE_FREE_MODELS = "true"
   const requests = []
   // Local provider only: proves transport and expansion, not model judgement.
-  const server = createServer(async (request, response) => {
-    let body = ""
-    for await (const chunk of request) body += chunk
-    if (!body) {
-      response.writeHead(200, { "Content-Type": "application/json" })
-      response.end("{}")
-      return
-    }
-    const input = JSON.parse(body)
+  const baseURL = await mockProvider(t, input => {
     requests.push(input)
-    const message = { id: "msg_mock", type: "message", role: "assistant", status: "completed",
-      content: [{ type: "output_text", text: "ACP mock answer", annotations: [] }] }
-    const result = { id: "resp_mock", object: "response", created_at: 1, status: "completed",
-      model: "gpt-6-luna", output: [message], usage: { input_tokens: 10, output_tokens: 3, total_tokens: 13 } }
-    if (!input.stream) {
-      response.writeHead(200, { "Content-Type": "application/json" })
-      response.end(JSON.stringify(result))
-      return
-    }
-    response.writeHead(200, { "Content-Type": "text/event-stream" })
-    await new Promise(resolve => setTimeout(resolve, 50))
-    for (const event of [
-      { type: "response.created", response: { ...result, status: "in_progress", output: [] } },
-      { type: "response.output_item.added", output_index: 0, item: { ...message, status: "in_progress", content: [] } },
-      { type: "response.content_part.added", item_id: message.id, output_index: 0, content_index: 0,
-        part: { type: "output_text", text: "", annotations: [] } },
-      { type: "response.output_text.delta", item_id: message.id, output_index: 0, content_index: 0, delta: "ACP mock answer" },
-      { type: "response.output_text.done", item_id: message.id, output_index: 0, content_index: 0, text: "ACP mock answer" },
-      { type: "response.output_item.done", output_index: 0, item: message },
-      { type: "response.completed", response: result },
-    ]) response.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`)
-    response.end()
+    return { text: "ACP mock answer" }
   })
-  t.after(() => { server.closeAllConnections(); server.close() })
-  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve))
   env.OPENCODE_CONFIG = join(sandbox, "opencode.json")
   writeFileSync(env.OPENCODE_CONFIG, JSON.stringify({
     plugins: [root], model: "openai/gpt-6-luna",
-    providers: { openai: { settings: { apiKey: "mock-only", baseURL: `http://127.0.0.1:${server.address().port}/v1` } } },
+    providers: { openai: { settings: { apiKey: "mock-only", baseURL } } },
   }))
   const child = spawn("opencode", ["acp"], { cwd: sandbox, env, stdio: ["pipe", "pipe", "pipe"] })
   t.after(() => child.kill())

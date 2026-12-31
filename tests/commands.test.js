@@ -13,6 +13,7 @@ async function commands() {
   await foreman.setup({
     command: { transform: async callback => callback({ add: value => definitions.push(value) }) },
     agent: { transform: async () => {} },
+    tool: { hook: async () => {} },
     session: {
       prompt: async input => prompts.push(input),
       synthetic: async input => synthetic.push(input),

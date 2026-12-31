@@ -148,6 +148,7 @@ the start of step 2, not in step 3, so the plan is checked against current code.
 | Actual npm tarball, byte-identical shared assets, global commands/reviewer in two projects, local configuration, no copied definitions | Automated `package.test.js` |
 | Installed source identity, checkout discovery separately, repeated unload/reload without duplicates | Automated `package.test.js` |
 | Strong reviewer under cheaper parent, missing-model failure before dispatch, real permission evaluator | Automated installed-server `runtime-probe.js` |
+| Reviewer `grep` returns nothing from env files by path, `include` or project-wide; ordinary search unchanged and without a prompt | Automated `env-search.test.js`, installed tarball with local mock provider |
 | Skill first, disclosed absent-skill fallback, failed-skill stop, empty review; tracked and untracked defective source unchanged | Live model `live-review.js` |
 | Missing settings, invalid/absent task, invalid task level, underqualified model stop before source inspection | Live model `live-commands.js` |
 | Exact shared model display and second-blocking-review handback | Live model `live-commands.js`; handback is a resumed checkpoint, not two actual reviews |
