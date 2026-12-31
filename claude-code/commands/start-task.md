@@ -36,7 +36,8 @@ needs my explicit approval.
     - Read a local task's level: the finding's **Model** line, or the plan
      task's `(model: X)` tag. A plan task with none: stop and ask me for
      a level (do not estimate); remember it and write the tag onto the
-     task on the branch, after step 3.
+     task on the branch, after step 3. A missing or invalid finding
+     level also stops for clarification.
    - Local task with `Human (then X)`: always stop, whatever its status
      and before the level A rule below. Tell me who must decide and what
      to ask them. Once decided, the Model line or tag must be set to X
