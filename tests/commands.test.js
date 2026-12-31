@@ -1,18 +1,21 @@
 import assert from "node:assert/strict"
-import { readFileSync } from "node:fs"
-import { fileURLToPath } from "node:url"
+import { cpSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs"
+import { join } from "node:path"
+import { fileURLToPath, pathToFileURL } from "node:url"
 import test from "node:test"
 import foreman from "../.opencode/plugins/foreman.mjs"
+import { removeSandboxOnPass } from "./opencode-server.js"
 
-async function commands() {
+async function commands(plugin = foreman) {
   const definitions = []
   const prompts = []
   const synthetic = []
+  const reviewer = {}
   let context
   let admission
-  await foreman.setup({
+  await plugin.setup({
     command: { transform: async callback => callback({ add: value => definitions.push(value) }) },
-    agent: { transform: async () => {} },
+    agent: { transform: async callback => callback({ update: (_, update) => update(reviewer) }) },
     tool: { hook: async () => {} },
     session: {
       prompt: async input => prompts.push(input),
@@ -20,7 +23,7 @@ async function commands() {
       hook: async (kind, callback) => { if (kind === "context") context = callback; else admission = callback },
     },
   })
-  return { definitions, prompts, synthetic, context, admission }
+  return { definitions, prompts, synthetic, reviewer, context, admission }
 }
 
 test("commands register repeatably and forward task notes, attachments and delivery without a model override", async () => {
@@ -34,6 +37,18 @@ test("commands register repeatably and forward task notes, attachments and deliv
   assert.ok(prompts[0].text.startsWith(`${prompt.text}\n\n`))
   assert.ok(prompts[0].text.includes(fileURLToPath(new URL("../shared/templates/settings.md", import.meta.url))))
   assert.ok(!/CLAUDE_PLUGIN_ROOT|\$SHARED|\$ARGUMENTS/.test(prompts[0].text))
+})
+
+test("an install path containing `$&` reaches both prompts unchanged", async () => {
+  const root = fileURLToPath(new URL("../", import.meta.url))
+  mkdirSync(join(root, ".tmp"), { recursive: true })
+  const sandbox = mkdtempSync(join(root, ".tmp/install-path-$&-"))
+  removeSandboxOnPass(sandbox)
+  for (const path of [".opencode/plugins", "shared", "package.json"]) cpSync(join(root, path), join(sandbox, path), { recursive: true })
+  const plugin = (await import(pathToFileURL(join(sandbox, ".opencode/plugins/foreman.mjs")))).default
+  const { definitions, prompts, reviewer } = await commands(plugin)
+  await definitions[0].execute({ sessionID: "session", prompt: { text: "F01" } })
+  for (const text of [prompts[0].text, reviewer.system]) assert.ok(text.includes(join(sandbox, "shared/github-issues.md")))
 })
 
 test("ACP plain prompts share command instructions without changing other prompts or attachments", async () => {

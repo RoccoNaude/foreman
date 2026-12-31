@@ -4,10 +4,10 @@ import { fileURLToPath } from "node:url"
 const reviewerModel = { providerID: "openai", id: "gpt-6.2-sol", variant: "high" }
 const shared = fileURLToPath(new URL("../../shared", import.meta.url))
 const system = readFileSync(new URL("./reviewer.md", import.meta.url), "utf8")
-  .replaceAll("$SHARED", shared)
+  .replaceAll("$SHARED", () => shared)
 const models = readFileSync(new URL("../../shared/model-levels.md", import.meta.url), "utf8")
 const startTask = readFileSync(new URL("./start-task.md", import.meta.url), "utf8")
-  .replaceAll("$SHARED", shared)
+  .replaceAll("$SHARED", () => shared)
   .replaceAll("$MODELS", () => models)
 const modelsPrompt = `Output only the Markdown table under **Models per level** in the document below, preserving its headers and cell contents exactly, including model IDs and trial restrictions. Render it as a table, not a code block. Omit headings, dates, surrounding prose and all other sections.\n\n${models}`
 // The names the read permissions below ask about, in any case: some disks ignore case.
