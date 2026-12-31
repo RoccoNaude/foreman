@@ -208,6 +208,15 @@ test("workflow retains stop conditions, approval gates and second-review handbac
   ]) assert.ok(text.includes(requirement), requirement)
 })
 
+test("a missing or invalid finding level stops for clarification in both workflows", async () => {
+  const { definitions, prompts } = await commands()
+  await definitions[0].execute({ sessionID: "s", prompt: { text: "F01" }, delivery: "steer" })
+  const claude = readFileSync(new URL("../claude-code/commands/start-task.md", import.meta.url), "utf8")
+  for (const text of [claude, prompts[0].text]) {
+    assert.ok(text.replace(/\s+/g, " ").includes("A missing or invalid finding level also stops for clarification."))
+  }
+})
+
 test("a local task marked Human always stops, whatever its status, in both workflows", async () => {
   const { definitions, prompts } = await commands()
   await definitions[0].execute({ sessionID: "s", prompt: { text: "F01" }, delivery: "steer" })

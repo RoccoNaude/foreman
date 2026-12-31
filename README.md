@@ -4,7 +4,7 @@
 
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757.svg)](https://claude.com/claude-code)
-![Claude Code version](https://img.shields.io/badge/Claude_Code-0.8.5-lightgrey.svg)
+![Claude Code version](https://img.shields.io/badge/Claude_Code-0.8.6-lightgrey.svg)
 ![OpenCode package version](https://img.shields.io/badge/OpenCode-0.7.5-lightgrey.svg)
 
 foreman is a small, opinionated workflow for building software with AI
