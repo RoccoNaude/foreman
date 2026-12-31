@@ -22,6 +22,8 @@ installation. They export/import only OpenAI credentials through memory into
 isolated state, then remove the isolated credential database on exit, including
 after Ctrl-C, `SIGTERM` or a closed terminal (not `kill -9`).
 All fixtures, npm artifacts, caches and evidence live in repository `.tmp/`.
+The package, ACP and env-search tests delete their sandbox there when they pass
+and keep it on failure.
 No owner configuration is changed; nothing is published. Only `--remote` runs
 push, and only to a local bare repository under `.tmp/`.
 

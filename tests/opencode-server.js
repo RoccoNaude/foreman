@@ -13,6 +13,12 @@ export function removeLoginOnExit(dataHome) {
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => process.exit(1))
 }
 
+// Deletes a test file's sandbox once all its tests pass; any other end keeps it for inspection.
+// Waits for process exit because a test server that is still stopping would write to it again.
+export function removeSandboxOnPass(sandbox) {
+  process.on("exit", code => { if (code === 0) rmSync(sandbox, { recursive: true, force: true }) })
+}
+
 // The caller stops `server`.
 export function startOpenCode(env, cwd) {
   const server = spawn("opencode", ["serve", "--hostname", "127.0.0.1", "--port", "0"], { cwd, env, stdio: ["ignore", "pipe", "pipe"] })

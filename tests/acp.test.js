@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { createInterface } from "node:readline"
 import { fileURLToPath } from "node:url"
 import test from "node:test"
-import { mockProvider } from "./opencode-server.js"
+import { mockProvider, removeSandboxOnPass } from "./opencode-server.js"
 import { assertSupportedOpenCode } from "./opencode-version.js"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
@@ -13,6 +13,7 @@ const root = fileURLToPath(new URL("../", import.meta.url))
 test("ACP plain prompts expand foreman instructions and stream output before end_turn", { timeout: 60_000 }, async t => {
   mkdirSync(join(root, ".tmp"), { recursive: true })
   const sandbox = mkdtempSync(join(root, ".tmp/acp-test-"))
+  removeSandboxOnPass(sandbox)
   const env = { ...process.env }
   for (const key of Object.keys(env)) if (key.startsWith("OPENCODE_")) delete env[key]
   for (const key of ["HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME", "TMPDIR"]) {

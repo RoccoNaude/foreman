@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { spawn } from "node:child_process"
 import { once } from "node:events"
-import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs"
 import { createServer } from "node:http"
 import { join } from "node:path"
 import { test } from "node:test"
@@ -76,4 +76,21 @@ for (const step of [1, 2]) {
   assert.deepEqual(await closed, [1, null])
   assert.equal(output, "1\n")
   assert.deepEqual(readdirSync(join(dataHome, "opencode")), [])
+})
+
+for (const passes of [true, false]) test(`a ${passes ? "passing" : "failing"} test file ${passes ? "deletes" : "keeps"} its sandbox`, async t => {
+  const scratch = fileURLToPath(new URL("../.tmp/", import.meta.url))
+  mkdirSync(scratch, { recursive: true })
+  const sandbox = mkdtempSync(join(scratch, "sandbox-cleanup-"))
+  t.after(() => rmSync(sandbox, { recursive: true, force: true }))
+  mkdirSync(join(sandbox, "home"))
+  const child = spawn(process.execPath, ["--input-type=module", "-e", `
+import test from "node:test"
+import { removeSandboxOnPass } from ${JSON.stringify(new URL("./opencode-server.js", import.meta.url).href)}
+removeSandboxOnPass(${JSON.stringify(sandbox)})
+test("first", () => { if (!${passes}) throw new Error("expected failure") })
+test("last", () => {})
+`], { stdio: "ignore" })
+  assert.deepEqual(await once(child, "close"), [passes ? 0 : 1, null])
+  assert.equal(existsSync(sandbox), !passes)
 })
