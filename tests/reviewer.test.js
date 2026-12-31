@@ -96,7 +96,7 @@ test("both reviewers avoid env files and report them, and both workflows pass th
 test("shipped review policy keeps skill-first, fallback and incomplete-review boundaries", async () => {
   const { system } = await reviewer()
   assert.equal(system, readFileSync(new URL("../.opencode/plugins/reviewer.md", import.meta.url), "utf8")
-    .replaceAll("$SHARED", fileURLToPath(new URL("../shared", import.meta.url))))
+    .replaceAll("$SHARED", () => fileURLToPath(new URL("../shared", import.meta.url))))
   assert.ok(system.includes(fileURLToPath(new URL("../shared/github-issues.md", import.meta.url))))
   assert.ok(!system.includes("$SHARED"))
   for (const requirement of [

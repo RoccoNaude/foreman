@@ -148,7 +148,7 @@ export default {
       assert.deepEqual(reviewer[0].model, { providerID: "openai", id: "gpt-6.2-sol", variant: "high" })
       const shared = join(env.OPENCODE_CONFIG_PROJECT_DISABLE ? installed : root, "shared")
       assert.equal(reviewer[0].system, readFileSync(join(root, ".opencode/plugins/reviewer.md"), "utf8")
-        .replaceAll("$SHARED", shared))
+        .replaceAll("$SHARED", () => shared))
       assert.equal(readFileSync(join(shared, "github-issues.md"), "utf8"), readFileSync(join(root, "shared/github-issues.md"), "utf8"))
     } else assert.equal(reviewer.length, 0)
     const matches = available.filter(agent => agent.id === "foreman-test-reviewer")
