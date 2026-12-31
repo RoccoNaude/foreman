@@ -41,7 +41,9 @@ needs my explicit approval.
    - Local task with `Human (then X)`: always stop, whatever its status
      and before the level A rule below. Tell me who must decide and what
      to ask them. Once decided, the Model line or tag must be set to X
-     before the task can start.
+     before the task can start. Unless Git ignores that file, tell me the
+     edit must also be committed and on the main branch first, as **Remote**
+     allows: steps 2 and 3 need a clean `git status`.
    - A task that matches a case in the settings' **Level A also
      covers** is level A, whatever its entry says; tell me.
    - Compare the level with the model running this session. If the
