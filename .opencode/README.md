@@ -205,6 +205,12 @@ not with broad saved approvals: shell runs with your user privileges, and test
 commands can write. Project/session policies and later plugins can change these
 permissions; this agent policy is not an OS sandbox.
 
+`grep` runs without a prompt, so foreman removes matches in env files (`*.env`,
+`*.env.*`, not `*.env.example`) from the reviewer's results. A link with another
+name that points to an env file is not recognised, and approved shell commands can
+still read env files. The review ends with an `Env files seen` line, which the
+reviewer reports itself.
+
 ### Live reviewer checks (opt-in)
 
 `node tests/live-review.js` consumes tokens using your existing OpenAI sign-in.

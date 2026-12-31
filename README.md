@@ -4,8 +4,8 @@
 
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757.svg)](https://claude.com/claude-code)
-![Claude Code version](https://img.shields.io/badge/Claude_Code-0.8.6-lightgrey.svg)
-![OpenCode package version](https://img.shields.io/badge/OpenCode-0.7.5-lightgrey.svg)
+![Claude Code version](https://img.shields.io/badge/Claude_Code-0.8.7-lightgrey.svg)
+![OpenCode package version](https://img.shields.io/badge/OpenCode-0.7.6-lightgrey.svg)
 
 foreman is a small, opinionated workflow for building software with AI
 coding agents. Like a foreman on site, it gives each job to a worker of
@@ -240,6 +240,17 @@ For Zed / ACP, use `foreman models` without `/`; see the
 2. **Choose a scope.** Answer `y` to add the marketplace if prompted, then
    choose user scope for all projects or project scope for one project.
 3. **Set up your project** using the [quick start](#quick-start).
+4. **Protect env files (recommended).** The reviewer is told not to read them and
+   reports any it saw, but a plugin cannot enforce that. Add `Read` deny rules to
+   your own Claude Code settings; they also apply to your main session:
+
+   ```json
+   { "permissions": { "deny": ["Read(**/.env)", "Read(**/*.env)", "Read(**/.env.local)", "Read(**/.env.production)"] } }
+   ```
+
+   Add a rule for each other env file you use; `.env.*` would also block
+   `.env.example`. Claude Code applies them to Grep and Glob on a best-effort
+   basis. Some Bash commands, such as `grep -r`, can still read a denied file.
 
 ### OpenCode V2
 

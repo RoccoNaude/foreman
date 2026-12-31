@@ -10,6 +10,8 @@ const startTask = readFileSync(new URL("./start-task.md", import.meta.url), "utf
   .replaceAll("$SHARED", shared)
   .replaceAll("$MODELS", () => models)
 const modelsPrompt = `Output only the Markdown table under **Models per level** in the document below, preserving its headers and cell contents exactly, including model IDs and trial restrictions. Render it as a table, not a code block. Omit headings, dates, surrounding prose and all other sections.\n\n${models}`
+// The names the read permissions below ask about, in any case: some disks ignore case.
+const isEnvFile = path => /\.env(\.|$)/i.test(path) && !/\.env\.example$/i.test(path)
 const taskPrompt = text => text.trim() ? `${text}\n\n${startTask}`
   : "No task reference was supplied. Ask me for a finding ID (e.g. F01), plan task ID (e.g. 7.8), or issue reference (e.g. issue 42), and optional notes. Stop; do not inspect project files or start a task."
 
@@ -60,6 +62,19 @@ export default {
         { action: "shell", resource: "*", effect: "ask" },
       ]
     }))
+    // Permissions see grep's pattern, not the files it matches, so filter the result.
+    // An unknown result shape throws: the search fails instead of passing it on.
+    await ctx.tool.hook("execute.after", event => {
+      if (event.agent !== "foreman-reviewer" || event.tool !== "grep" || event.status !== "completed") return
+      const { output, metadata } = event.result
+      const kept = output.filter(match => !isEnvFile(match.entry.path))
+      if (kept.length === output.length) return
+      const text = kept.map(match => `${match.entry.path}:${match.line}: ${match.text.trimEnd()}`).join("\n")
+      // OpenCode's output size limit skips results that already have `truncated` set.
+      event.result = { output: kept, metadata: { ...metadata, matches: kept.length, truncated: undefined },
+        content: [{ type: "text", text: (text || "No matches found")
+          + (metadata?.truncated ? "\n\n(Results are truncated. Use a more specific path or pattern.)" : "") }] }
+    })
     await ctx.session.hook("context", async event => {
       event.system.push({ type: "text", text: `Actual session model for this request: ${event.model.providerID}/${event.model.id}${event.model.variant ? `#${event.model.variant}` : ""}.` })
       if (event.agent !== "foreman-reviewer") return

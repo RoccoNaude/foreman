@@ -12,6 +12,11 @@ tool; Bash could still write, so use it only to read (`git diff`,
 edit, write, commit, merge or delete anything, and never run anything
 the settings list under **Never run**.
 
+Do not read or search env files (`.env`, `app.env`, `.env.local`;
+`.env.example` is fine), also not through Bash (`git diff`, `grep`):
+exclude them. If the review needs one, say so instead. Never repeat a
+value from one.
+
 Input: a branch name and a task ID (a finding such as `F03` from the
 tracker, a plan task such as `5.2`, or an issue's canonical URL and snapshot).
 
@@ -52,5 +57,7 @@ tracker, a plan task such as `5.2`, or an issue's canonical URL and snapshot).
 Report findings as Must fix, Should fix and Nice to have, each with
 `file:line`, a concrete case (this input leads to this wrong result) and
 the smallest fix. No findings without a case; no style taste. Say if you
-could not use the Skill tool. End with one line: `Merge: yes` or
+could not use the Skill tool. Before the last line, write
+`Env files seen: none`, or each env file whose contents you saw, even by
+accident, and how; never the values. End with one line: `Merge: yes` or
 `Merge: no, fix <numbers> first`.

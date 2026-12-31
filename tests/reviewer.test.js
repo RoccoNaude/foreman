@@ -6,7 +6,7 @@ import foreman from "../.opencode/plugins/foreman.mjs"
 
 async function reviewer() {
   const agent = { model: { providerID: "cheap", id: "implementer" }, permissions: [] }
-  await foreman.setup({ command: { transform: async () => {} }, session: { hook: async () => {} }, agent: { transform: async callback => callback({
+  await foreman.setup({ command: { transform: async () => {} }, session: { hook: async () => {} }, tool: { hook: async () => {} }, agent: { transform: async callback => callback({
     update(id, update) {
       assert.equal(id, "foreman-reviewer")
       update(agent)
@@ -38,6 +38,7 @@ test("dispatch guard blocks fallback models and variants, not other agents", asy
     command: { transform: async () => {} },
     skill: { list: async () => ({ data: [] }) },
     agent: { transform: async () => {} },
+    tool: { hook: async () => {} },
     session: { hook: async (kind, callback) => { if (kind === "context") guard = callback } },
   })
   const model = { providerID: "openai", id: "gpt-6.2-sol", variant: "high" }
@@ -49,6 +50,47 @@ test("dispatch guard blocks fallback models and variants, not other agents", asy
     await assert.rejects(() => guard({ agent: "foreman-reviewer", model: { ...model, ...override }, system: [] }),
       /requires openai\/gpt-6.2-sol#high.*Review blocked/)
   }
+})
+
+test("grep results lose env file matches for the reviewer only, and unknown shapes fail", async () => {
+  let filter
+  await foreman.setup({
+    command: { transform: async () => {} }, session: { hook: async () => {} }, agent: { transform: async () => {} },
+    tool: { hook: async (kind, callback) => { assert.equal(kind, "execute.after"); filter = callback } },
+  })
+  const run = (paths, changes = {}) => {
+    const event = { agent: "foreman-reviewer", tool: "grep", status: "completed", result: {
+      output: paths.map(path => ({ entry: { path, type: "file" }, line: 1, text: `text of ${path}\n` })),
+      content: [{ type: "text", text: `original ${paths}` }], metadata: { matches: paths.length, truncated: true },
+    }, ...changes }
+    const before = structuredClone(event.result)
+    filter(event)
+    return { result: event.result, before }
+  }
+  const notice = "\n\n(Results are truncated. Use a more specific path or pattern.)"
+  const secret = [".env", "app.env", ".ENV", "a/b/.env.local", "../other/.env"]
+  assert.deepEqual(run([...secret, "src/a.js"]).result, {
+    output: [{ entry: { path: "src/a.js", type: "file" }, line: 1, text: "text of src/a.js\n" }],
+    content: [{ type: "text", text: `src/a.js:1: text of src/a.js${notice}` }], metadata: { matches: 1, truncated: undefined },
+  })
+  assert.deepEqual(run(secret).result.content, [{ type: "text", text: `No matches found${notice}` }])
+  for (const { result, before } of [
+    run([]), run([".env.example", "environment.js", "src/env.js"]),
+    run(secret, { agent: "build" }), run(secret, { tool: "glob" }),
+  ]) assert.deepEqual(result, before)
+  run([], { status: "error", result: undefined })
+  for (const result of [{ content: [] }, { output: [{ path: ".env" }], content: [] }])
+    assert.throws(() => run([], { result }), TypeError)
+})
+
+test("both reviewers avoid env files and report them, and both workflows pass the report on", () => {
+  const read = path => readFileSync(new URL(`../${path}`, import.meta.url), "utf8").replace(/\s+/g, " ")
+  for (const path of [".opencode/plugins/reviewer.md", "claude-code/agents/reviewer.md"]) {
+    assert.ok(read(path).includes("Do not read or search env files"), path)
+    assert.ok(read(path).includes("write `Env files seen: none`, or each env file whose contents you saw, even by accident, and how; never the values."), path)
+  }
+  for (const path of [".opencode/plugins/start-task.md", "claude-code/commands/start-task.md"])
+    assert.ok(read(path).includes("Always show me the review's `Env files seen` line; if it is missing, say so."), path)
 })
 
 test("shipped review policy keeps skill-first, fallback and incomplete-review boundaries", async () => {
