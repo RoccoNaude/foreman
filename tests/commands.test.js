@@ -290,6 +290,17 @@ test("push follows the Remote setting in both workflows and the settings templat
     assert.ok(settings.includes(requirement), requirement)
 })
 
+test("steps 2 to 5, 7 and 8 are the same in both workflows, apart from spacing", () => {
+  const [claude, opencode] = ["../claude-code/commands/start-task.md", "../.opencode/plugins/start-task.md"].map(path =>
+    readFileSync(new URL(path, import.meta.url), "utf8").split(/\n(?=\d+\. |## )/).map(part => part.replace(/\s+/g, " ").trim()))
+  // Steps 0, 1 and 6 differ on purpose: each tool has its own paths, model check and reviewer call.
+  for (const step of [2, 3, 4, 5, 7, 8]) {
+    const [a, b] = [claude, opencode].map(parts => parts.filter(part => part.startsWith(`${step}. `)))
+    assert.equal(a.length, 1, `step ${step} appears once`)
+    assert.deepEqual(a, b, `step ${step} differs between the two workflows`)
+  }
+})
+
 test("documents state the minimum OpenCode version and leave tested versions to tests/README.md", () => {
   for (const file of ["README.md", "AGENTS.md", ".foreman.md", ".opencode/README.md", "shared/model-levels.md"]) {
     const text = readFileSync(new URL(`../${file}`, import.meta.url), "utf8").replace(/[\s*]+/g, " ")
