@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { spawn } from "node:child_process"
 import { once } from "node:events"
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { createServer } from "node:http"
 import { join } from "node:path"
 import { test } from "node:test"
@@ -93,4 +93,22 @@ test("last", () => {})
 `], { stdio: "ignore" })
   assert.deepEqual(await once(child, "close"), [passes ? 0 : 1, null])
   assert.equal(existsSync(sandbox), !passes)
+})
+
+for (const code of [0, 1]) test(`a live run's caches are deleted and its evidence kept after a ${code ? "failure" : "pass"}`, async t => {
+  const scratch = fileURLToPath(new URL("../.tmp/", import.meta.url))
+  mkdirSync(scratch, { recursive: true })
+  const sandbox = mkdtempSync(join(scratch, "live-cleanup-"))
+  t.after(() => rmSync(sandbox, { recursive: true, force: true }))
+  mkdirSync(join(sandbox, "cache/nested"), { recursive: true })
+  for (const name of ["cache/nested/file", "download.json", "evidence.json"]) writeFileSync(join(sandbox, name), "x")
+  // The first path makes rmSync throw; the others must still be deleted and the exit code kept.
+  const paths = ["bad\0path", "cache", "download.json", "never-created"].map(name => join(sandbox, name))
+  const child = spawn(process.execPath, ["--input-type=module", "-e", `
+import { removeOnExit } from ${JSON.stringify(new URL("./opencode-server.js", import.meta.url).href)}
+removeOnExit(${JSON.stringify(paths)})
+process.exitCode = ${code}
+`], { stdio: "ignore" })
+  assert.deepEqual(await once(child, "close"), [code, null])
+  assert.deepEqual(readdirSync(sandbox), ["evidence.json"])
 })

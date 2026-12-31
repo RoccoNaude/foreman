@@ -8,6 +8,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { automaticClosing, checkModel, remoteFlow, remoteGuard, remoteMode, remoteSetting, remoteTask, setupRemote } from "./live-remote.js"
+import { removeOnExit } from "./opencode-server.js"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
 const model = "claude-opus-5-6"
@@ -68,6 +69,7 @@ for (const [key, name] of Object.entries({ HOME: "home", CLAUDE_CONFIG_DIR: "con
   env[key] = join(sandbox, name)
   mkdirSync(env[key], { recursive: true })
 }
+removeOnExit([env.TMPDIR, join(env.CLAUDE_CONFIG_DIR, "plugins/cache"), join(env.CLAUDE_CONFIG_DIR, "plugins/plugin-directory-cache-v2.json")])
 function run(command, args, cwd = sandbox, extra = {}) {
   return execFileSync(command, args, { cwd, env: { ...env, ...extra, PWD: cwd }, encoding: "utf8", timeout: 1_800_000, maxBuffer: 64 * 1024 * 1024 })
 }

@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
-import { removeLoginOnExit, request, startOpenCode } from "./opencode-server.js"
+import { removeLoginOnExit, removeOnExit, request, startOpenCode } from "./opencode-server.js"
 import { automaticClosing, remoteGuard, remoteMode, remoteSetting, remoteTask, setupRemote } from "./live-remote.js"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
@@ -33,6 +33,7 @@ for (const [key, name] of Object.entries({ HOME: "home", XDG_CONFIG_HOME: "confi
   env[key] = join(sandbox, name)
   mkdirSync(env[key], { recursive: true })
 }
+removeOnExit([env.TMPDIR, env.XDG_CACHE_HOME, env.npm_config_cache, env.BUN_INSTALL_CACHE_DIR])
 env.OPENCODE_CONFIG_PROJECT_DISABLE = "true"
 env.OPENCODE_DISABLE_FREE_MODELS = "true"
 function run(command, args, cwd = sandbox) {

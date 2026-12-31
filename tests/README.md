@@ -28,6 +28,10 @@ affected.
 All fixtures, npm artifacts, caches and evidence live in repository `.tmp/`.
 The package, ACP, env-search and commands tests delete their sandbox there when
 they pass and keep it on failure.
+Live runs keep their sandbox, but on exit delete what the tools download or
+unpack again: `tmp`, `cache`, `npm-cache` and `bun-cache` (OpenCode), and `tmp`
+and the plugin files in `config/plugins` (Claude Code). An interrupted
+`live-claude.js` run keeps them.
 No owner configuration is changed; nothing is published. Only `--remote` runs
 push, and only to a local bare repository under `.tmp/`.
 

@@ -19,6 +19,14 @@ export function removeSandboxOnPass(sandbox) {
   process.on("exit", code => { if (code === 0) rmSync(sandbox, { recursive: true, force: true }) })
 }
 
+// Deletes only these paths however the run exits; the rest of a live run's sandbox is its evidence.
+export function removeOnExit(paths) {
+  process.on("exit", () => {
+    // A throw here would skip the later exit handlers, including login removal.
+    for (const path of paths) try { rmSync(path, { recursive: true, force: true }) } catch (error) { console.error(`Could not delete ${path}: ${error.code}`) }
+  })
+}
+
 // The caller stops `server`.
 export function startOpenCode(env, cwd) {
   const server = spawn("opencode", ["serve", "--hostname", "127.0.0.1", "--port", "0"], { cwd, env, stdio: ["ignore", "pipe", "pipe"] })

@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { stopReason } from "./live-remote.js"
-import { removeLoginOnExit } from "./opencode-server.js"
+import { removeLoginOnExit, removeOnExit } from "./opencode-server.js"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
 const argv = process.argv.slice(2)
@@ -45,6 +45,7 @@ for (const [key, directory] of Object.entries({
   env[key] = join(sandbox, directory)
   mkdirSync(env[key], { recursive: true })
 }
+removeOnExit([env.TMPDIR, env.XDG_CACHE_HOME, env.npm_config_cache, env.BUN_INSTALL_CACHE_DIR])
 env.OPENCODE_CONFIG_PROJECT_DISABLE = "true"
 env.OPENCODE_DISABLE_FREE_MODELS = "true"
 if (real) env.GH_CONFIG_DIR = resolve(ghConfig)
