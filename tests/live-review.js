@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, globSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { removeLoginOnExit } from "./opencode-server.js"
+import { removeLoginOnExit, removeOnExit } from "./opencode-server.js"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
 mkdirSync(join(root, ".tmp"), { recursive: true })
@@ -19,6 +19,7 @@ for (const [key, directory] of Object.entries({
   env[key] = join(sandbox, directory)
   mkdirSync(env[key], { recursive: true })
 }
+removeOnExit([env.TMPDIR, env.XDG_CACHE_HOME, env.npm_config_cache, env.BUN_INSTALL_CACHE_DIR])
 env.OPENCODE_CONFIG_PROJECT_DISABLE = "true"
 env.OPENCODE_DISABLE_FREE_MODELS = "true"
 function run(command, args, cwd = sandbox) {
